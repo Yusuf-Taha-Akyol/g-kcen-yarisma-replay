@@ -67,3 +67,25 @@ def fetch_sample_rows(
         return [dict(row) for row in rows]
     finally:
         conn.close()
+
+
+def fetch_route_rows(
+    table_name: str = DEFAULT_TABLE_NAME,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> list[dict[str, Any]]:
+    conn = get_connection(db_path)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT Id, TakimNo, Enlem, Boylam, Irtifa, Zaman
+            FROM {table_name}
+            ORDER BY Zaman ASC, Id ASC;
+            """
+        )
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()

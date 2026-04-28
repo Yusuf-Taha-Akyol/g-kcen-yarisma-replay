@@ -1,24 +1,30 @@
-from src.database import list_tables, get_table_columns, count_rows, fetch_sample_rows
+from src.database import fetch_route_rows
+from src.telemetry_processor import (
+    build_replay_dataset,
+    normalize_route_rows,
+    summarize_dataset,
+)
 
 
 def main():
-    print("=== UAV Replay Analyzer - SQLite Read Test ===")
+    print("=== UAV Replay Analyzer - Telemetry Processing Test ===")
 
-    tables = list_tables()
-    print(f"\nTables: {tables}")
+    rows = fetch_route_rows()
+    points = normalize_route_rows(rows)
+    dataset = build_replay_dataset(points)
+    summary = summarize_dataset(dataset)
 
-    table_name = "Rotalar"
+    print(f"\nTeam count: {summary['team_count']}")
+    print(f"Point count: {summary['point_count']}")
+    print(f"Start time ms: {summary['start_time_ms']}")
+    print(f"End time ms: {summary['end_time_ms']}")
+    print(f"Duration ms: {summary['duration_ms']}")
+    print(f"Center: {summary['center']}")
+    print(f"Teams: {summary['teams']}")
 
-    columns = get_table_columns(table_name)
-    print(f"\nColumns in {table_name}: {columns}")
-
-    total_rows = count_rows(table_name)
-    print(f"\nTotal rows in {table_name}: {total_rows}")
-
-    sample_rows = fetch_sample_rows(table_name, limit=5)
-    print("\nSample rows:")
-    for row in sample_rows:
-        print(row)
+    print("\nFirst 5 normalized points:")
+    for point in points[:5]:
+        print(point)
 
 
 if __name__ == "__main__":
