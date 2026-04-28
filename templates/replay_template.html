@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>İHA Yarışma Replay Analyzer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #111827;
+            color: #f9fafb;
+        }
+
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #sidebar {
+            width: 320px;
+            padding: 16px;
+            background: #1f2937;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0 0 16px 0;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #374151;
+        }
+
+        button {
+            padding: 8px 12px;
+            margin-right: 6px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .info {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .team-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+            font-size: 14px;
+        }
+
+        .team-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #d1d5db;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <aside id="sidebar">
+            <h1>İHA Yarışma Replay</h1>
+
+            <div class="section">
+                <button id="playPauseBtn">Play</button>
+                <button id="resetBtn">Reset</button>
+
+                <label class="small" for="speedSelect">Replay Hızı</label>
+                <select id="speedSelect">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="5">5x</option>
+                    <option value="10">10x</option>
+                    <option value="25">25x</option>
+                    <option value="50">50x</option>
+                    <option value="100">100x</option>
+                </select>
+            </div>
+
+            <div class="section">
+                <div class="info">
+                    <div><strong>Zaman:</strong></div>
+                    <div id="currentTimeText">-</div>
+                </div>
+
+                <input id="timeSlider" type="range" min="0" max="1000" value="0">
+            </div>
+
+            <div class="section">
+                <div class="info">
+                    <div><strong>Takım Sayısı:</strong> <span id="teamCountText">-</span></div>
+                    <div><strong>Kayıt Sayısı:</strong> <span id="pointCountText">-</span></div>
+                    <div><strong>Süre:</strong> <span id="durationText">-</span></div>
+                </div>
+            </div>
+
+            <div class="section">
+                <strong>Takımlar</strong>
+                <div id="teamList"></div>
+            </div>
+        </aside>
+
+        <main id="map"></main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        const replayData = __REPLAY_DATA__;
+
+        const colors = [
+            "#ef4444",
+            "#3b82f6",
+            "#22c55e",
+            "#eab308",
+            "#a855f7",
+            "#ec4899",
+            "#14b8a6",
+            "#f97316",
+            "#84cc16",
+            "#06b6d4"
+        ];
+
+        const map = L.map("map").setView(
+            [replayData.center.lat, replayData.center.lon],
+            13
+        );
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19
+        }).addTo(map);
+
+        const playPauseBtn = document.getElementById("playPauseBtn");
+        const resetBtn = document.getElementById("resetBtn");
+        const speedSelect = document.getElementById("speedSelect");
+        const timeSlider = document.getElementById("timeSlider");
+        const currentTimeText = document.getElementById("currentTimeText");
+        const teamCountText = document.getElementById("teamCountText");
+        const pointCountText = document.getElementById("pointCountText");
+        const durationText = document.getElementById("durationText");
+        const teamList = document.getElementById("teamList");
+
+        let isPlaying = false;
+        let currentOffsetMs = 0;
+        let lastFrameTime = null;
+        let selectedTeams = new Set(replayData.teams);
+        const teamState = new Map();
+
+        function formatDate(ms) {
+            return new Date(ms).toLocaleString("tr-TR", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                fractionalSecondDigits: 3
+            });
+        }
+
+        function formatDuration(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            return `${hours}s ${minutes}dk ${seconds}sn`;
+        }
+
+        function getTeamColor(team) {
+            const index = replayData.teams.indexOf(team);
+            return colors[index % colors.length];
+        }
+
+        function initializeTeams() {
+            for (const team of replayData.teams) {
+                const color = getTeamColor(team);
+
+                const marker = L.circleMarker([replayData.center.lat, replayData.center.lon], {
+                    radius: 7,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 1
+                }).addTo(map);
+
+                const polyline = L.polyline([], {
+                    color: color,
+                    weight: 3,
+                    opacity: 0.8
+                }).addTo(map);
+
+                teamState.set(team, {
+                    marker,
+                    polyline,
+                    points: []
+                });
+            }
+        }
+
+        function initializeTeamList() {
+            for (const team of replayData.teams) {
+                const color = getTeamColor(team);
+
+                const item = document.createElement("label");
+                item.className = "team-item";
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = true;
+                checkbox.dataset.team = team;
+
+                const dot = document.createElement("span");
+                dot.className = "team-color";
+                dot.style.background = color;
+
+                const text = document.createElement("span");
+                text.textContent = `Takım ${team}`;
+
+                checkbox.addEventListener("change", () => {
+                    if (checkbox.checked) {
+                        selectedTeams.add(team);
+                    } else {
+                        selectedTeams.delete(team);
+                    }
+
+                    renderAt(currentOffsetMs);
+                });
+
+                item.appendChild(checkbox);
+                item.appendChild(dot);
+                item.appendChild(text);
+                teamList.appendChild(item);
+            }
+        }
+
+        function clearMapState() {
+            for (const [team, state] of teamState.entries()) {
+                state.points = [];
+                state.polyline.setLatLngs([]);
+                state.marker.setLatLng([replayData.center.lat, replayData.center.lon]);
+                state.marker.setStyle({
+                    opacity: 0,
+                    fillOpacity: 0
+                });
+            }
+        }
+
+        function renderAt(offsetMs) {
+            currentOffsetMs = Math.max(0, Math.min(offsetMs, replayData.duration_ms));
+            timeSlider.value = currentOffsetMs;
+
+            clearMapState();
+
+            const absoluteTime = replayData.start_time_ms + currentOffsetMs;
+            currentTimeText.textContent = formatDate(absoluteTime);
+
+            for (const point of replayData.points) {
+                if (point.timestamp_ms > absoluteTime) {
+                    break;
+                }
+
+                if (!selectedTeams.has(point.team)) {
+                    continue;
+                }
+
+                const state = teamState.get(point.team);
+                const latLng = [point.lat, point.lon];
+
+                state.points.push(latLng);
+                state.polyline.setLatLngs(state.points);
+                state.marker.setLatLng(latLng);
+                state.marker.setStyle({
+                    opacity: 1,
+                    fillOpacity: 1
+                });
+                state.marker.bindPopup(
+                    `<strong>Takım ${point.team}</strong><br>` +
+                    `Zaman: ${point.time}<br>` +
+                    `Enlem: ${point.lat}<br>` +
+                    `Boylam: ${point.lon}<br>` +
+                    `İrtifa: ${point.alt}`
+                );
+            }
+        }
+
+        function animationLoop(timestamp) {
+            if (!isPlaying) {
+                lastFrameTime = null;
+                return;
+            }
+
+            if (lastFrameTime === null) {
+                lastFrameTime = timestamp;
+            }
+
+            const delta = timestamp - lastFrameTime;
+            lastFrameTime = timestamp;
+
+            const speed = Number(speedSelect.value);
+            const nextOffset = currentOffsetMs + delta * speed;
+
+            if (nextOffset >= replayData.duration_ms) {
+                isPlaying = false;
+                playPauseBtn.textContent = "Play";
+                renderAt(replayData.duration_ms);
+                return;
+            }
+
+            renderAt(nextOffset);
+            requestAnimationFrame(animationLoop);
+        }
+
+        playPauseBtn.addEventListener("click", () => {
+            isPlaying = !isPlaying;
+            playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+
+            if (isPlaying) {
+                requestAnimationFrame(animationLoop);
+            }
+        });
+
+        resetBtn.addEventListener("click", () => {
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            renderAt(0);
+        });
+
+        timeSlider.addEventListener("input", () => {
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            renderAt(Number(timeSlider.value));
+        });
+
+        timeSlider.max = replayData.duration_ms;
+        teamCountText.textContent = replayData.teams.length;
+        pointCountText.textContent = replayData.points.length;
+        durationText.textContent = formatDuration(replayData.duration_ms);
+
+        initializeTeams();
+        initializeTeamList();
+        renderAt(0);
+    </script>
+</body>
+</html>
