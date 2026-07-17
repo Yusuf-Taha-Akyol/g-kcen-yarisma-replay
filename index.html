@@ -1,0 +1,3555 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>İHA Yarışma Replay Analyzer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #111827;
+            color: #f9fafb;
+        }
+
+        #app {
+            display: none;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #app.replay-ready {
+            display: flex;
+        }
+
+        .database-loader {
+            box-sizing: border-box;
+            min-height: 100svh;
+            padding: 28px;
+            background:
+                radial-gradient(circle at 22% 18%, rgba(56, 189, 248, 0.14), transparent 32%),
+                radial-gradient(circle at 78% 0%, rgba(34, 197, 94, 0.08), transparent 28%),
+                linear-gradient(135deg, #08111f 0%, #0f172a 46%, #111827 100%);
+            color: #f9fafb;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .landing-shell {
+            display: grid;
+            grid-template-rows: 1fr auto;
+            gap: 18px;
+            max-width: 1120px;
+            min-height: calc(100svh - 56px);
+            margin: 0 auto;
+        }
+
+        .landing-main {
+            display: grid;
+            grid-template-columns: 1fr;
+            place-items: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .landing-brand {
+            max-width: 620px;
+        }
+
+        .landing-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.58);
+            color: #bae6fd;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .landing-kicker::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.72);
+        }
+
+        .landing-title {
+            margin: 20px 0 0 0;
+            font-size: clamp(58px, 9vw, 118px);
+            line-height: 0.9;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+        }
+
+        .landing-subtitle {
+            margin-top: 14px;
+            color: #e2e8f0;
+            font-size: clamp(21px, 3vw, 34px);
+            font-weight: 650;
+        }
+
+        .landing-description {
+            max-width: 560px;
+            margin-top: 18px;
+            color: #cbd5e1;
+            font-size: 17px;
+            line-height: 1.65;
+        }
+
+        .privacy-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 26px;
+        }
+
+        .privacy-item {
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 8px;
+            padding: 10px;
+            background: rgba(15, 23, 42, 0.5);
+            color: #e5e7eb;
+            font-size: 12px;
+        }
+
+        .privacy-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #f8fafc;
+            font-size: 13px;
+        }
+
+        .upload-panel {
+            width: 100%;
+            max-width: 480px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 14px;
+            padding: 28px;
+            background: rgba(15, 23, 42, 0.72);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
+            backdrop-filter: blur(18px);
+            box-sizing: border-box;
+        }
+
+        .upload-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .upload-panel-title {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .upload-panel-badge {
+            padding: 5px 8px;
+            border: 1px solid rgba(14, 165, 233, 0.3);
+            border-radius: 999px;
+            color: #bae6fd;
+            font-size: 11px;
+        }
+
+        .database-dropzone {
+            position: relative;
+            display: grid;
+            place-items: center;
+            min-height: 244px;
+            padding: 24px;
+            border: 1px dashed rgba(125, 211, 252, 0.46);
+            border-radius: 12px;
+            background:
+                linear-gradient(180deg, rgba(14, 165, 233, 0.08), rgba(15, 23, 42, 0.18)),
+                rgba(2, 6, 23, 0.42);
+            color: #f8fafc;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+        }
+
+        .database-dropzone:hover,
+        .database-dropzone.drag-over {
+            border-color: #38bdf8;
+            background:
+                linear-gradient(180deg, rgba(14, 165, 233, 0.15), rgba(15, 23, 42, 0.2)),
+                rgba(2, 6, 23, 0.48);
+            transform: translateY(-1px);
+        }
+
+        .database-file-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .dropzone-icon {
+            width: 54px;
+            height: 54px;
+            margin: 0 auto 16px auto;
+            border: 1px solid rgba(125, 211, 252, 0.28);
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: rgba(8, 47, 73, 0.34);
+            color: #7dd3fc;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .dropzone-title {
+            display: block;
+            font-size: 18px;
+            font-weight: 750;
+        }
+
+        .dropzone-copy {
+            display: block;
+            max-width: 320px;
+            margin: 10px auto 0 auto;
+            color: #cbd5e1;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .dropzone-formats {
+            display: block;
+            margin-top: 16px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .loading-card {
+            display: none;
+            margin-top: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 10px;
+            padding: 14px;
+            background: rgba(2, 6, 23, 0.34);
+        }
+
+        .loading-card.active {
+            display: block;
+        }
+
+        .loading-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+            color: #e5e7eb;
+            font-size: 13px;
+        }
+
+        .loading-track {
+            height: 7px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        .loading-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #38bdf8, #22c55e);
+            transition: width 220ms ease;
+        }
+
+        .database-error {
+            display: none;
+            margin-top: 14px;
+            border: 1px solid rgba(248, 113, 113, 0.28);
+            border-radius: 10px;
+            padding: 14px;
+            background: rgba(127, 29, 29, 0.22);
+            color: #fecaca;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .database-error.active {
+            display: block;
+        }
+
+        .database-error-title {
+            margin-bottom: 6px;
+            color: #fee2e2;
+            font-weight: 700;
+        }
+
+        .database-error-detail {
+            color: #fecaca;
+        }
+
+        .database-status {
+            margin-top: 14px;
+            color: #94a3b8;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .landing-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .creator-name {
+            color: #e2e8f0;
+            font-weight: 650;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 8px;
+        }
+
+        .footer-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 32px;
+            padding: 0 12px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-radius: 8px;
+            color: #dbeafe;
+            text-decoration: none;
+            background: rgba(15, 23, 42, 0.46);
+        }
+
+        .footer-link:hover {
+            border-color: rgba(125, 211, 252, 0.54);
+            color: #f8fafc;
+        }
+
+        @media (max-width: 920px) {
+            .database-loader {
+                overflow: auto;
+            }
+
+            .landing-shell {
+                min-height: auto;
+            }
+
+            .landing-main {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+
+            .privacy-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 560px) {
+            .database-loader {
+                padding: 18px;
+            }
+
+            .landing-title {
+                font-size: 52px;
+            }
+
+            .privacy-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .database-dropzone {
+                min-height: 210px;
+            }
+
+            .landing-footer {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        #sidebar {
+            width: 320px;
+            padding: 16px;
+            background: #1f2937;
+            box-sizing: border-box;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        #map-container {
+            flex: 1;
+            height: 100vh;
+            position: relative;
+            background: #111827;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        #threeViewport {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: none;
+        }
+
+        #threeTools {
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #threeTools label {
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+
+        #threeTools select {
+            width: auto;
+            min-width: 76px;
+            padding: 6px 8px;
+            color: #f9fafb;
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 6px;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0 0 16px 0;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 0;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #374151;
+        }
+
+        button {
+            padding: 8px 12px;
+            margin-right: 6px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .info {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .team-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+            font-size: 14px;
+        }
+
+        .team-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .team-name {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .team-analysis-btn {
+            margin-right: 0;
+            padding: 5px 8px;
+            font-size: 11px;
+            background: #0f766e;
+            flex-shrink: 0;
+        }
+
+        .team-analysis-btn:hover {
+            background: #0d9488;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #d1d5db;
+        }
+
+        .quick-jump-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .quick-jump-btn {
+            flex: 1;
+            margin-right: 0;
+            padding: 6px 8px;
+            font-size: 12px;
+            background: #374151;
+        }
+
+        .quick-jump-btn:hover {
+            background: #4b5563;
+        }
+
+        .team-control-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        .team-control-btn {
+            flex: 1;
+            margin-right: 0;
+            padding: 6px 8px;
+            font-size: 12px;
+            background: #374151;
+        }
+
+        .team-control-btn:hover {
+            background: #4b5563;
+        }
+
+        .range-selector {
+            position: relative;
+            height: 36px;
+            margin-top: 12px;
+            margin-bottom: 8px;
+        }
+
+        .range-bound-slider {
+            position: absolute;
+            left: 0;
+            top: 8px;
+            width: 100%;
+            pointer-events: none;
+            appearance: none;
+            background: transparent;
+        }
+
+        .range-bound-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #374151;
+            border-radius: 999px;
+        }
+
+        .range-bound-slider::-webkit-slider-thumb {
+            pointer-events: auto;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            margin-top: -6px;
+            border-radius: 50%;
+            background: #60a5fa;
+            border: 2px solid white;
+            cursor: pointer;
+        }
+
+        .range-bound-slider::-moz-range-track {
+            height: 6px;
+            background: #374151;
+            border-radius: 999px;
+        }
+
+        .range-bound-slider::-moz-range-thumb {
+            pointer-events: auto;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #60a5fa;
+            border: 2px solid white;
+            cursor: pointer;
+        }
+
+        .range-labels {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .range-time-text {
+            font-size: 11px;
+            color: #f9fafb;
+            margin-top: 2px;
+        }
+
+        .range-button-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+            margin-bottom: 8px;
+        }
+
+        .range-btn {
+            flex: 1;
+            margin-right: 0;
+            padding: 6px 8px;
+            font-size: 12px;
+            background: #374151;
+        }
+
+        .range-btn:hover {
+            background: #4b5563;
+        }
+
+        .analysis-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: none;
+            align-items: stretch;
+            justify-content: flex-end;
+            background: rgba(2, 6, 23, 0.6);
+        }
+
+        .analysis-overlay.open {
+            display: flex;
+        }
+
+        .analysis-drawer {
+            width: min(760px, 100vw);
+            height: 100vh;
+            background: #0f172a;
+            box-sizing: border-box;
+            overflow-y: auto;
+            border-left: 1px solid #334155;
+            box-shadow: -16px 0 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .analysis-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #0f172a;
+            padding: 16px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .analysis-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .analysis-title h2 {
+            line-height: 1.2;
+        }
+
+        .analysis-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .export-btn {
+            margin-right: 0;
+            padding: 7px 10px;
+            font-size: 12px;
+            background: #059669;
+        }
+
+        .export-btn:hover {
+            background: #047857;
+        }
+
+        .close-btn {
+            margin-right: 0;
+            padding: 7px 10px;
+            font-size: 12px;
+            background: #334155;
+        }
+
+        .close-btn:hover {
+            background: #475569;
+        }
+
+        .analysis-body {
+            padding: 16px;
+        }
+
+        .analysis-subtitle {
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-top: 4px;
+        }
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .metric-card {
+            padding: 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #111827;
+            min-height: 70px;
+            box-sizing: border-box;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 6px;
+        }
+
+        .metric-value {
+            font-size: 17px;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .metric-note {
+            font-size: 11px;
+            color: #cbd5e1;
+            margin-top: 5px;
+        }
+
+        .analysis-section {
+            margin-top: 14px;
+            padding: 14px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #111827;
+        }
+
+        .analysis-section h3 {
+            margin: 0 0 10px 0;
+            font-size: 15px;
+        }
+
+        .profile-bars {
+            display: grid;
+            gap: 8px;
+        }
+
+        .profile-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 80px;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #d1d5db;
+        }
+
+        .profile-track {
+            height: 9px;
+            border-radius: 999px;
+            background: #1f2937;
+            overflow: hidden;
+        }
+
+        .profile-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: #60a5fa;
+            width: 0%;
+        }
+
+        .analysis-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .analysis-table th,
+        .analysis-table td {
+            padding: 8px;
+            border-bottom: 1px solid #1f2937;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .analysis-table th {
+            color: #94a3b8;
+            font-weight: normal;
+        }
+
+        .quality-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .quality-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 0;
+            border-bottom: 1px solid #1f2937;
+            font-size: 12px;
+        }
+
+        .quality-status {
+            font-weight: bold;
+        }
+
+        @media (max-width: 900px) {
+            #app {
+                flex-direction: column;
+            }
+
+            #sidebar {
+                width: 100%;
+                max-height: 42vh;
+            }
+
+            #map {
+                height: 58vh;
+            }
+
+            .analysis-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .profile-row {
+                grid-template-columns: 90px 1fr 64px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .analysis-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .analysis-actions {
+                width: 100%;
+            }
+
+            .analysis-actions button {
+                flex: 1;
+            }
+
+            .analysis-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .map-tools {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .map-tool-btn {
+            margin-right: 0;
+            padding: 7px 10px;
+            font-size: 12px;
+            background: #111827;
+            border: 1px solid #374151;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        .map-tool-btn:hover {
+            background: #374151;
+        }
+
+        .map-tool-btn.active {
+            background: #2563eb;
+            border-color: #60a5fa;
+        }
+
+        .three-hud {
+            position: absolute;
+            left: 14px;
+            bottom: 14px;
+            z-index: 15;
+            max-width: min(420px, calc(100vw - 28px));
+            padding: 10px 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.86);
+            color: #d1d5db;
+            font-size: 12px;
+            line-height: 1.5;
+            pointer-events: none;
+            display: none;
+        }
+
+        .three-hud.active {
+            display: block;
+        }
+
+        .three-controls-info {
+            position: absolute;
+            right: 14px;
+            bottom: 14px;
+            z-index: 15;
+            max-width: 280px;
+            padding: 10px 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.86);
+            color: #cbd5e1;
+            font-size: 11px;
+            line-height: 1.6;
+            pointer-events: none;
+            display: none;
+        }
+
+        .three-controls-info.active {
+            display: block;
+        }
+
+        .three-controls-info .controls-title {
+            font-weight: 600;
+            color: #f9fafb;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 4px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="databaseLoader" class="database-loader">
+        <div class="landing-shell">
+            <main class="landing-main">
+                <section class="upload-panel" aria-labelledby="uploadTitle">
+                    <div style="text-align: center; margin-bottom: 24px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); padding-bottom: 20px;">
+                        <h1 id="landingTitle" style="font-size: 32px; font-weight: 800; margin: 0 0 6px 0; background: linear-gradient(135deg, #38bdf8 0%, #22c55e 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: 0.05em;">GÖKÇEN</h1>
+                        <p style="font-size: 14px; color: #94a3b8; margin: 0;">İHA Yarışma Replay Analizi</p>
+                    </div>
+
+                    <div class="upload-panel-header">
+                        <div id="uploadTitle" class="upload-panel-title">SQLite Veritabanı Seçin</div>
+                        <div class="upload-panel-badge">Sadece yerel</div>
+                    </div>
+
+                    <label id="databaseDropzone" class="database-dropzone" for="databaseFileInput">
+                        <input id="databaseFileInput" class="database-file-input" type="file" accept=".db,.sqlite,.sqlite3">
+                        <span>
+                            <span class="dropzone-icon">DB</span>
+                            <span class="dropzone-title">Veritabanınızı buraya sürükleyin</span>
+                            <span class="dropzone-copy">
+                                Yarışma SQLite veritabanını sürükleyip bırakın veya bilgisayarınızdan göz atmak için tıklayın.
+                            </span>
+                            <span class="dropzone-formats">Desteklenen dosyalar: .db, .sqlite, .sqlite3</span>
+                        </span>
+                    </label>
+
+                    <div id="loadingCard" class="loading-card" aria-live="polite">
+                        <div class="loading-row">
+                            <span id="loadingStepText">Veritabanı Yükleniyor...</span>
+                            <span id="loadingPercentText">0%</span>
+                        </div>
+                        <div class="loading-track">
+                            <div id="loadingFill" class="loading-fill"></div>
+                        </div>
+                    </div>
+
+                    <div id="databaseError" class="database-error" role="alert"></div>
+                    <div id="databaseStatus" class="database-status">
+                        Tüm işlemler tarayıcınızın içinde yerel olarak gerçekleşir.
+                    </div>
+                </section>
+            </main>
+
+            <footer class="landing-footer">
+                <div>Hazırlayan: <span id="creatorName" class="creator-name">Yusuf Taha Akyol</span></div>
+                <div id="footerLinks" class="footer-links"></div>
+            </footer>
+        </div>
+    </div>
+
+    <div id="app">
+        <aside id="sidebar">
+            <h1>İHA Yarışma Replay</h1>
+
+            <div class="section">
+                <button id="playPauseBtn">Play</button>
+                <button id="resetBtn">Reset</button>
+
+                <label class="small" for="speedSelect">Replay Hızı</label>
+                <select id="speedSelect">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="5">5x</option>
+                    <option value="10">10x</option>
+                    <option value="25">25x</option>
+                    <option value="50">50x</option>
+                    <option value="100">100x</option>
+                </select>
+            </div>
+
+            <div class="section">
+                <div class="info">
+                    <div><strong>Zaman:</strong></div>
+                    <div id="currentTimeText">-</div>
+                </div>
+
+                <input id="timeSlider" type="range" min="0" max="1000" value="0">
+
+                <div class="quick-jump-row">
+                    <button class="quick-jump-btn" data-ms="300000">+5 dk</button>
+                    <button class="quick-jump-btn" data-ms="600000">+10 dk</button>
+                    <button class="quick-jump-btn" data-ms="1800000">+30 dk</button>
+                </div>
+
+                <div class="quick-jump-row">
+                    <button class="quick-jump-btn" data-ms="-300000">-5 dk</button>
+                    <button class="quick-jump-btn" data-ms="-600000">-10 dk</button>
+                    <button class="quick-jump-btn" data-ms="-1800000">-30 dk</button>
+                </div>
+            </div>
+
+            <div class="section">
+                <strong>Zaman Aralığı</strong>
+
+                <div class="range-selector">
+                    <input id="rangeStartSlider" class="range-bound-slider" type="range" min="0" max="1000" value="0">
+                    <input id="rangeEndSlider" class="range-bound-slider" type="range" min="0" max="1000" value="1000">
+                </div>
+
+                <div class="range-labels">
+                    <div>
+                        <div class="small">Başlangıç</div>
+                        <div id="rangeStartText" class="range-time-text">-</div>
+                    </div>
+                    <div>
+                        <div class="small">Bitiş</div>
+                        <div id="rangeEndText" class="range-time-text">-</div>
+                    </div>
+                </div>
+
+                <div class="range-button-row">
+                    <button id="applyRangeBtn" class="range-btn">Aralığı Uygula</button>
+                    <button id="resetRangeBtn" class="range-btn">Tüm Veri</button>
+                </div>
+
+                <div id="rangeInfoText" class="small">-</div>
+            </div>
+
+            <div class="section">
+                <div class="info">
+                    <div><strong>Takım Sayısı:</strong> <span id="teamCountText">-</span></div>
+                    <div><strong>Kayıt Sayısı:</strong> <span id="pointCountText">-</span></div>
+                    <div><strong>Süre:</strong> <span id="durationText">-</span></div>
+                </div>
+            </div>
+
+            <div class="section">
+                <strong>Takımlar</strong>
+
+                <div class="team-control-row">
+                    <button id="showAllTeamsBtn" class="team-control-btn">Tümünü Göster</button>
+                    <button id="hideAllTeamsBtn" class="team-control-btn">Tümünü Gizle</button>
+                </div>
+
+                <div id="teamList"></div>
+            </div>
+        </aside>
+
+        <main id="map-container">
+            <div id="map"></div>
+            <div id="threeViewport"></div>
+            <div id="threeHud" class="three-hud">-</div>
+            <div id="threeControlsInfo" class="three-controls-info">
+                <div class="controls-title">Kamera Kontrolleri</div>
+                <div><strong>Sol Tık + Sürükle:</strong> Kamerayı Döndür (Rotate)</div>
+                <div><strong>Shift + Sol Tık + Sürükle:</strong> Kamerayı Kaydır (Pan)</div>
+                <div><strong>Sağ Tık + Sürükle:</strong> Kamerayı Kaydır (Pan)</div>
+                <div><strong>Fare Tekerleği:</strong> Yakınlaştır / Uzaklaştır (Zoom)</div>
+                <div><strong>Ctrl + Sol Tık + Sürükle:</strong> Yakınlaştır / Uzaklaştır</div>
+                <div><strong>Çift Tık:</strong> Nesneye Odaklan</div>
+            </div>
+
+            <div class="map-tools">
+                <button id="toggleHeatmapBtn" class="map-tool-btn">Isı Haritası</button>
+                <button id="toggleGridBtn" class="map-tool-btn">Grid</button>
+                <button id="open3DBtn" class="map-tool-btn">3D İzleme</button>
+                
+                <span id="threeTools">
+                    <label for="cameraTargetSelect">Hedef:</label>
+                    <select id="cameraTargetSelect" style="padding: 6px 8px; color: #f9fafb; background: #111827; border: 1px solid #334155; border-radius: 6px;"></select>
+                    
+                    <label for="cameraModeSelect">Kamera:</label>
+                    <select id="cameraModeSelect" style="padding: 6px 8px; color: #f9fafb; background: #111827; border: 1px solid #334155; border-radius: 6px;">
+                        <option value="tactical" selected>Taktiksel Görünüm</option>
+                        <option value="follow">İHA Takip</option>
+                        <option value="chase">Chase Kamera</option>
+                        <option value="cockpit">Kokpit (FPV)</option>
+                        <option value="orbit">Yörünge (Orbit)</option>
+                        <option value="free">Serbest Kamera</option>
+                    </select>
+                    <button id="reset3DCameraBtn" class="map-tool-btn">Kamerayı Sıfırla</button>
+                </span>
+                
+                <button id="fitAllBtn" class="map-tool-btn">Tümünü Gör</button>
+            </div>
+        </main>
+
+        <div id="analysisOverlay" class="analysis-overlay" aria-hidden="true">
+            <div class="analysis-drawer" role="dialog" aria-modal="true" aria-labelledby="analysisTitle">
+                <div class="analysis-header">
+                    <div class="analysis-title">
+                        <span id="analysisColorDot" class="team-color"></span>
+                        <div>
+                            <h2 id="analysisTitle">Takım Analizi</h2>
+                            <div id="analysisSubtitle" class="analysis-subtitle">-</div>
+                        </div>
+                    </div>
+
+                    <div class="analysis-actions">
+                        <button id="exportTeamSummaryBtn" class="export-btn">CSV Export</button>
+                        <button id="closeAnalysisBtn" class="close-btn">Kapat</button>
+                    </div>
+                </div>
+
+                <div id="analysisBody" class="analysis-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <script>
+        window.CESIUM_BASE_URL = 'https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/';
+    </script>
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Cesium.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
+
+    <script>
+        let replayData = createEmptyReplayDataset();
+        let sqlJsModule = null;
+        const landingConfig = {
+            creatorName: "Yusuf Taha Akyol",
+            links: [
+                {
+                    label: "GitHub",
+                    url: "https://github.com/yusuftahaakyol"
+                },
+                {
+                    label: "LinkedIn",
+                    url: "https://www.linkedin.com/in/yusuftahaakyol"
+                },
+                {
+                    label: "Email",
+                    url: "mailto:yusuf@example.com"
+                }
+            ]
+        };
+
+        const colors = [
+            "#ef4444",
+            "#3b82f6",
+            "#22c55e",
+            "#eab308",
+            "#a855f7",
+            "#ec4899",
+            "#14b8a6",
+            "#f97316",
+            "#84cc16",
+            "#06b6d4"
+        ];
+
+        const map = L.map("map").setView(
+            [replayData.center.lat, replayData.center.lon],
+            13
+        );
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19
+        }).addTo(map);
+
+        const playPauseBtn = document.getElementById("playPauseBtn");
+        const resetBtn = document.getElementById("resetBtn");
+        const speedSelect = document.getElementById("speedSelect");
+        const timeSlider = document.getElementById("timeSlider");
+        const currentTimeText = document.getElementById("currentTimeText");
+        const teamCountText = document.getElementById("teamCountText");
+        const pointCountText = document.getElementById("pointCountText");
+        const durationText = document.getElementById("durationText");
+        const teamList = document.getElementById("teamList");
+        const showAllTeamsBtn = document.getElementById("showAllTeamsBtn");
+        const hideAllTeamsBtn = document.getElementById("hideAllTeamsBtn");
+        const analysisOverlay = document.getElementById("analysisOverlay");
+        const analysisBody = document.getElementById("analysisBody");
+        const analysisTitle = document.getElementById("analysisTitle");
+        const analysisSubtitle = document.getElementById("analysisSubtitle");
+        const analysisColorDot = document.getElementById("analysisColorDot");
+        const closeAnalysisBtn = document.getElementById("closeAnalysisBtn");
+        const exportTeamSummaryBtn = document.getElementById("exportTeamSummaryBtn");
+        const quickJumpButtons = document.querySelectorAll(".quick-jump-btn");
+        const rangeStartSlider = document.getElementById("rangeStartSlider");
+        const rangeEndSlider = document.getElementById("rangeEndSlider");
+        const rangeStartText = document.getElementById("rangeStartText");
+        const rangeEndText = document.getElementById("rangeEndText");
+        const applyRangeBtn = document.getElementById("applyRangeBtn");
+        const resetRangeBtn = document.getElementById("resetRangeBtn");
+        const rangeInfoText = document.getElementById("rangeInfoText");
+        const toggleHeatmapBtn = document.getElementById("toggleHeatmapBtn");
+        const toggleGridBtn = document.getElementById("toggleGridBtn");
+        const open3DBtn = document.getElementById("open3DBtn");
+        const fitAllBtn = document.getElementById("fitAllBtn");
+        const threeTools = document.getElementById("threeTools");
+        const threeViewport = document.getElementById("threeViewport");
+        const threeHud = document.getElementById("threeHud");
+        const threeControlsInfo = document.getElementById("threeControlsInfo");
+        const cameraModeSelect = document.getElementById("cameraModeSelect");
+        const cameraTargetSelect = document.getElementById("cameraTargetSelect");
+        const reset3DCameraBtn = document.getElementById("reset3DCameraBtn");
+        const databaseLoader = document.getElementById("databaseLoader");
+        const databaseFileInput = document.getElementById("databaseFileInput");
+        const databaseDropzone = document.getElementById("databaseDropzone");
+        const databaseStatus = document.getElementById("databaseStatus");
+        const databaseError = document.getElementById("databaseError");
+        const loadingCard = document.getElementById("loadingCard");
+        const loadingStepText = document.getElementById("loadingStepText");
+        const loadingPercentText = document.getElementById("loadingPercentText");
+        const loadingFill = document.getElementById("loadingFill");
+        const creatorName = document.getElementById("creatorName");
+        const footerLinks = document.getElementById("footerLinks");
+
+        let isPlaying = false;
+        let currentOffsetMs = 0;
+        let lastFrameTime = null;
+        let selectedTeams = new Set(replayData.teams);
+        let activeStartTimeMs = replayData.start_time_ms;
+        let activeEndTimeMs = replayData.end_time_ms;
+        let activeDurationMs = replayData.duration_ms;
+        let heatmapLayer = null;
+        let gridLayer = null;
+        let isHeatmapVisible = false;
+        let isGridVisible = false;
+        let activeAnalysisTeam = null;
+        let is3DVisible = false;
+
+        const teamState = new Map();
+        const gridCellSizeMeters = 500;
+        const threeState = {
+            renderer: null,
+            scene: null,
+            camera: null,
+            controls: null,
+            routeGroup: null,
+            markerGroup: null,
+            grid: null,
+            animationId: null,
+            teamObjects: new Map(),
+            origin: null,
+            minAlt: 0,
+            altitudeScale: 10,
+            bounds: {
+                minX: 0,
+                maxX: 0,
+                minZ: 0,
+                maxZ: 0,
+                maxY: 0
+            },
+            userInteractingUntil: 0
+        };
+
+        function createEmptyReplayDataset() {
+            return {
+                teams: [],
+                team_summaries: [],
+                start_time_ms: null,
+                end_time_ms: null,
+                duration_ms: 0,
+                center: {
+                    lat: 0,
+                    lon: 0
+                },
+                points: []
+            };
+        }
+
+        function parseTelemetryTime(value) {
+            const match = String(value).match(
+                /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/
+            );
+
+            if (!match) {
+                throw new Error(`Geçersiz zaman formatı: ${value}`);
+            }
+
+            const milliseconds = Number((match[7] || "0").padEnd(3, "0").slice(0, 3));
+
+            return new Date(
+                Number(match[1]),
+                Number(match[2]) - 1,
+                Number(match[3]),
+                Number(match[4]),
+                Number(match[5]),
+                Number(match[6]),
+                milliseconds
+            ).getTime();
+        }
+
+        function normalizeRouteRows(rows) {
+            const points = rows.map((row) => {
+                const timestampMs = parseTelemetryTime(row.Zaman);
+
+                return {
+                    id: Number(row.Id),
+                    team: Number(row.TakimNo),
+                    lat: Number(row.Enlem),
+                    lon: Number(row.Boylam),
+                    alt: Number(row.Irtifa),
+                    time: row.Zaman,
+                    timestamp_ms: timestampMs
+                };
+            });
+
+            points.sort((first, second) => {
+                return (first.timestamp_ms - second.timestamp_ms) || (first.id - second.id);
+            });
+
+            return points;
+        }
+
+        function buildTeamSummaries(points) {
+            const teams = new Map();
+
+            for (const point of points) {
+                if (!teams.has(point.team)) {
+                    teams.set(point.team, {
+                        team: point.team,
+                        point_count: 0,
+                        start_time: point.time,
+                        end_time: point.time,
+                        start_time_ms: point.timestamp_ms,
+                        end_time_ms: point.timestamp_ms,
+                        min_alt: point.alt,
+                        max_alt: point.alt,
+                        alt_sum: 0,
+                        first_lat: point.lat,
+                        first_lon: point.lon,
+                        last_lat: point.lat,
+                        last_lon: point.lon
+                    });
+                }
+
+                const item = teams.get(point.team);
+                item.point_count += 1;
+                item.alt_sum += point.alt;
+
+                if (point.timestamp_ms < item.start_time_ms) {
+                    item.start_time_ms = point.timestamp_ms;
+                    item.start_time = point.time;
+                    item.first_lat = point.lat;
+                    item.first_lon = point.lon;
+                }
+
+                if (point.timestamp_ms > item.end_time_ms) {
+                    item.end_time_ms = point.timestamp_ms;
+                    item.end_time = point.time;
+                    item.last_lat = point.lat;
+                    item.last_lon = point.lon;
+                }
+
+                item.min_alt = Math.min(item.min_alt, point.alt);
+                item.max_alt = Math.max(item.max_alt, point.alt);
+            }
+
+            return Array.from(teams.keys()).sort((a, b) => a - b).map((team) => {
+                const item = teams.get(team);
+                const avgAlt = item.alt_sum / item.point_count;
+
+                return {
+                    team: item.team,
+                    point_count: item.point_count,
+                    start_time: item.start_time,
+                    end_time: item.end_time,
+                    start_time_ms: item.start_time_ms,
+                    end_time_ms: item.end_time_ms,
+                    duration_ms: item.end_time_ms - item.start_time_ms,
+                    min_alt: Math.round(item.min_alt * 100) / 100,
+                    max_alt: Math.round(item.max_alt * 100) / 100,
+                    avg_alt: Math.round(avgAlt * 100) / 100,
+                    first_lat: item.first_lat,
+                    first_lon: item.first_lon,
+                    last_lat: item.last_lat,
+                    last_lon: item.last_lon
+                };
+            });
+        }
+
+        function buildReplayDataset(points) {
+            if (!points.length) {
+                return createEmptyReplayDataset();
+            }
+
+            const teams = Array.from(new Set(points.map((point) => point.team))).sort((a, b) => a - b);
+            const startTimeMs = Math.min(...points.map((point) => point.timestamp_ms));
+            const endTimeMs = Math.max(...points.map((point) => point.timestamp_ms));
+            const centerLat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
+            const centerLon = points.reduce((sum, point) => sum + point.lon, 0) / points.length;
+
+            return {
+                teams,
+                team_summaries: buildTeamSummaries(points),
+                start_time_ms: startTimeMs,
+                end_time_ms: endTimeMs,
+                duration_ms: endTimeMs - startTimeMs,
+                center: {
+                    lat: centerLat,
+                    lon: centerLon
+                },
+                points
+            };
+        }
+
+        function renderLandingLinks() {
+            creatorName.textContent = landingConfig.creatorName;
+            footerLinks.innerHTML = "";
+
+            for (const link of landingConfig.links) {
+                const item = document.createElement("a");
+                item.className = "footer-link";
+                item.href = link.url;
+                item.textContent = link.label;
+
+                if (!link.url.startsWith("mailto:")) {
+                    item.target = "_blank";
+                    item.rel = "noreferrer";
+                }
+
+                footerLinks.appendChild(item);
+            }
+        }
+
+        function waitForPaint() {
+            return new Promise((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(resolve));
+            });
+        }
+
+        function setLoadingStep(text, percent) {
+            loadingCard.classList.add("active");
+            loadingStepText.textContent = text;
+            loadingPercentText.textContent = `${percent}%`;
+            loadingFill.style.width = `${percent}%`;
+            databaseStatus.textContent = "Yerel olarak işleniyor. Seçilen dosya karşıya yüklenmez.";
+        }
+
+        function clearLandingError() {
+            databaseError.classList.remove("active");
+            databaseError.innerHTML = "";
+        }
+
+        function showLandingError(message) {
+            loadingCard.classList.remove("active");
+            loadingFill.style.width = "0%";
+            loadingPercentText.textContent = "0%";
+            databaseStatus.textContent = "Tekrar denemek için başka bir SQLite veritabanı seçin.";
+            databaseError.classList.add("active");
+            databaseError.innerHTML = `
+                <div class="database-error-title">Veritabanı açılamadı</div>
+                <div class="database-error-detail">${escapeHtml(message)}</div>
+            `;
+        }
+
+        function getFriendlyDatabaseError(error) {
+            if (error && error.code === "UNSUPPORTED_EXTENSION") {
+                return "Desteklenmeyen dosya türü. Lütfen bir .db, .sqlite veya .sqlite3 SQLite veritabanı seçin.";
+            }
+
+            return "Veritabanı açılamadı. Geçersiz bir SQLite veritabanı, bozuk bir dosya olabilir veya gerekli Rotalar tablo şemasını içermiyor olabilir.";
+        }
+
+        function readRouteRowsFromDatabase(db) {
+            const result = db.exec(`
+                SELECT Id, TakimNo, Enlem, Boylam, Irtifa, Zaman
+                FROM Rotalar
+                ORDER BY Zaman ASC, Id ASC;
+            `);
+
+            if (!result.length) {
+                return [];
+            }
+
+            const columns = result[0].columns;
+            return result[0].values.map((values) => {
+                return Object.fromEntries(columns.map((column, index) => [column, values[index]]));
+            });
+        }
+
+        async function loadSqlJs() {
+            if (!sqlJsModule) {
+                if (!window.initSqlJs) {
+                    throw new Error("SQLite reader could not be loaded.");
+                }
+
+                sqlJsModule = await window.initSqlJs({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${file}`
+                });
+            }
+
+            return sqlJsModule;
+        }
+
+        async function buildDatasetFromDatabaseFile(file) {
+            const extension = file.name.split(".").pop().toLowerCase();
+            if (!["db", "sqlite", "sqlite3"].includes(extension)) {
+                const error = new Error("Unsupported file type.");
+                error.code = "UNSUPPORTED_EXTENSION";
+                throw error;
+            }
+
+            const SQL = await loadSqlJs();
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            let db = null;
+
+            try {
+                db = new SQL.Database(bytes);
+                const rows = readRouteRowsFromDatabase(db);
+                const points = normalizeRouteRows(rows);
+                return buildReplayDataset(points);
+            } catch (error) {
+                throw new Error(
+                    "Seçilen veritabanı; Id, TakimNo, Enlem, Boylam, Irtifa ve Zaman sütunlarını içeren geçerli bir Rotalar tablosuna sahip bir SQLite dosyası olmalıdır."
+                );
+            } finally {
+                if (db) {
+                    db.close();
+                }
+            }
+        }
+
+        function formatDate(ms) {
+            return new Date(ms).toLocaleString("tr-TR", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                fractionalSecondDigits: 3
+            });
+        }
+
+        function formatDuration(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            return `${hours}s ${minutes}dk ${seconds}sn`;
+        }
+
+        function formatNumber(value, digits = 1) {
+            if (!Number.isFinite(value)) {
+                return "-";
+            }
+
+            return value.toLocaleString("tr-TR", {
+                minimumFractionDigits: digits,
+                maximumFractionDigits: digits
+            });
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function haversineDistanceMeters(firstPoint, secondPoint) {
+            const earthRadiusMeters = 6371000;
+            const firstLat = firstPoint.lat * Math.PI / 180;
+            const secondLat = secondPoint.lat * Math.PI / 180;
+            const latDelta = (secondPoint.lat - firstPoint.lat) * Math.PI / 180;
+            const lonDelta = (secondPoint.lon - firstPoint.lon) * Math.PI / 180;
+
+            const a =
+                Math.sin(latDelta / 2) * Math.sin(latDelta / 2) +
+                Math.cos(firstLat) * Math.cos(secondLat) *
+                Math.sin(lonDelta / 2) * Math.sin(lonDelta / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+            return earthRadiusMeters * c;
+        }
+
+        function getTeamPointsInActiveRange(team) {
+            return replayData.points.filter((point) => {
+                return (
+                    point.team === team &&
+                    point.timestamp_ms >= activeStartTimeMs &&
+                    point.timestamp_ms <= activeEndTimeMs
+                );
+            });
+        }
+
+        function getSelectedRangeStartMs() {
+            return replayData.start_time_ms + Number(rangeStartSlider.value);
+        }
+
+        function getSelectedRangeEndMs() {
+            return replayData.start_time_ms + Number(rangeEndSlider.value);
+        }
+
+        function updateRangePreview() {
+            let startValue = Number(rangeStartSlider.value);
+            let endValue = Number(rangeEndSlider.value);
+
+            if (startValue >= endValue) {
+                if (document.activeElement === rangeStartSlider) {
+                    startValue = endValue - 1000;
+                    rangeStartSlider.value = startValue;
+                } else {
+                    endValue = startValue + 1000;
+                    rangeEndSlider.value = endValue;
+                }
+            }
+
+            if (startValue < 0) {
+                startValue = 0;
+                rangeStartSlider.value = startValue;
+            }
+
+            if (endValue > replayData.duration_ms) {
+                endValue = replayData.duration_ms;
+                rangeEndSlider.value = endValue;
+            }
+
+            const selectedStartMs = replayData.start_time_ms + startValue;
+            const selectedEndMs = replayData.start_time_ms + endValue;
+            const selectedDurationMs = selectedEndMs - selectedStartMs;
+
+            rangeStartText.textContent = formatDate(selectedStartMs);
+            rangeEndText.textContent = formatDate(selectedEndMs);
+            rangeInfoText.textContent = `Seçili aralık: ${formatDuration(selectedDurationMs)}`;
+        }
+
+        function updateActiveRangeInfo() {
+            rangeInfoText.textContent =
+                `${formatDate(activeStartTimeMs)} → ${formatDate(activeEndTimeMs)} | ${formatDuration(activeDurationMs)}`;
+        }
+
+        function getTeamColor(team) {
+            const index = replayData.teams.indexOf(team);
+            return colors[index % colors.length];
+        }
+
+        function getActiveFilteredPoints() {
+            return replayData.points.filter((point) => {
+                return (
+                    selectedTeams.has(point.team) &&
+                    point.timestamp_ms >= activeStartTimeMs &&
+                    point.timestamp_ms <= activeEndTimeMs
+                );
+            });
+        }
+
+        function getAllActiveRangePoints() {
+            return replayData.points.filter((point) => {
+                return (
+                    point.timestamp_ms >= activeStartTimeMs &&
+                    point.timestamp_ms <= activeEndTimeMs
+                );
+            });
+        }
+
+        function fitMapToPoints(points) {
+            if (!points.length) {
+                return;
+            }
+
+            const bounds = L.latLngBounds(
+                points.map((point) => [point.lat, point.lon])
+            );
+
+            map.fitBounds(bounds, {
+                padding: [40, 40]
+            });
+        }
+
+        function calculateHeading(p1, p2) {
+            if (!p1 || !p2) return 0;
+            if (p1.lat === p2.lat && p1.lon === p2.lon) return 0;
+            const lat1 = p1.lat * Math.PI / 180;
+            const lat2 = p2.lat * Math.PI / 180;
+            const lon1 = p1.lon * Math.PI / 180;
+            const lon2 = p2.lon * Math.PI / 180;
+            const dLon = lon2 - lon1;
+            const y = Math.sin(dLon) * Math.cos(lat2);
+            const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+            return Math.atan2(y, x);
+        }
+
+        function getEstimatedYaw(points, index) {
+            if (points.length < 2) return 0;
+            let currentPoint = points[index];
+            let nextPoint = points[index + 1];
+            if (!nextPoint) {
+                nextPoint = currentPoint;
+                currentPoint = points[index - 1] || currentPoint;
+            }
+            return calculateHeading(currentPoint, nextPoint);
+        }
+
+        function pointToCartesian(point) {
+            const terrainHeight = threeState.terrainHeight || 0;
+            const absoluteAltitude = terrainHeight + point.alt;
+            return Cesium.Cartesian3.fromDegrees(point.lon, point.lat, absoluteAltitude);
+        }
+
+        function getOrientation(point, heading) {
+            const yaw = point.yaw !== undefined ? (point.yaw * Math.PI / 180) : (point.heading !== undefined ? (point.heading * Math.PI / 180) : heading);
+            const pitch = point.pitch !== undefined ? (point.pitch * Math.PI / 180) : 0;
+            const roll = point.roll !== undefined ? (point.roll * Math.PI / 180) : 0;
+            
+            const hpr = new Cesium.HeadingPitchRoll(yaw, pitch, roll);
+            const position = pointToCartesian(point);
+            return Cesium.Transforms.headingPitchRollQuaternion(position, hpr);
+        }
+
+        function interpolatePoint(firstPoint, secondPoint, timestampMs) {
+            const spanMs = secondPoint.timestamp_ms - firstPoint.timestamp_ms;
+
+            if (spanMs <= 0) {
+                return firstPoint;
+            }
+
+            const ratio = Math.max(0, Math.min(1, (timestampMs - firstPoint.timestamp_ms) / spanMs));
+
+            return {
+                team: firstPoint.team,
+                lat: firstPoint.lat + (secondPoint.lat - firstPoint.lat) * ratio,
+                lon: firstPoint.lon + (secondPoint.lon - firstPoint.lon) * ratio,
+                alt: firstPoint.alt + (secondPoint.alt - firstPoint.alt) * ratio,
+                timestamp_ms: timestampMs,
+                time: formatDate(timestampMs)
+            };
+        }
+
+        function getTeamPointAtTime(points, absoluteTimeMs) {
+            if (!points.length || absoluteTimeMs < points[0].timestamp_ms) {
+                return null;
+            }
+
+            if (absoluteTimeMs >= points[points.length - 1].timestamp_ms) {
+                return points[points.length - 1];
+            }
+
+            for (let index = 1; index < points.length; index += 1) {
+                const current = points[index];
+
+                if (current.timestamp_ms >= absoluteTimeMs) {
+                    return interpolatePoint(points[index - 1], current, absoluteTimeMs);
+                }
+            }
+
+            return points[points.length - 1];
+        }
+
+        function getSampledPoints(points, maxSamples) {
+            if (points.length <= maxSamples) {
+                return points;
+            }
+
+            const step = Math.ceil(points.length / maxSamples);
+            const sampled = [];
+
+            for (let index = 0; index < points.length; index += step) {
+                sampled.push(points[index]);
+            }
+
+            const lastPoint = points[points.length - 1];
+            if (sampled[sampled.length - 1] !== lastPoint) {
+                sampled.push(lastPoint);
+            }
+
+            return sampled;
+        }
+
+        function resize3DRenderer() {
+            if (!threeState.renderer) {
+                return;
+            }
+            if (threeState.viewer) {
+                threeState.viewer.forceResize();
+            }
+        }
+
+        function animate3DScene() {
+            // Cesium runs its own internal animation loop. No-op.
+        }
+
+        function initialize3DScene() {
+            if (threeState.renderer) {
+                return true;
+            }
+
+            if (!window.Cesium) {
+                alert("3D izleme kütüphanesi (Cesium) yüklenemedi. İnternet bağlantısını veya CDN erişimini kontrol edin.");
+                return false;
+            }
+
+            let baseLayer = false;
+            try {
+                if (Cesium.ArcGisMapServerImageryProvider.fromUrl) {
+                    baseLayer = Cesium.ImageryLayer.fromProviderAsync(
+                        Cesium.ArcGisMapServerImageryProvider.fromUrl(
+                            "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
+                        )
+                    );
+                } else {
+                    baseLayer = new Cesium.ImageryLayer(
+                        new Cesium.ArcGisMapServerImageryProvider({
+                            url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
+                        })
+                    );
+                }
+            } catch (e) {
+                console.error("ArcGIS Imagery setup failed, fallback to default", e);
+            }
+
+            let terrainProvider = new Cesium.EllipsoidTerrainProvider();
+            try {
+                if (Cesium.ArcGisTerrainProvider && Cesium.ArcGisTerrainProvider.fromUrl) {
+                    terrainProvider = Cesium.ArcGisTerrainProvider.fromUrl(
+                        "https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer"
+                    );
+                } else if (Cesium.ArcGisTerrainProvider) {
+                    terrainProvider = new Cesium.ArcGisTerrainProvider({
+                        url: "https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer"
+                    });
+                }
+            } catch (e) {
+                console.error("ArcGIS Terrain setup failed, fallback to ellipsoid", e);
+            }
+
+            // Create Cesium Viewer
+            const viewer = new Cesium.Viewer("threeViewport", {
+                baseLayer: baseLayer,
+                terrainProvider: terrainProvider,
+                animation: false,
+                timeline: false,
+                geocoder: false,
+                homeButton: false,
+                infoBox: false,
+                sceneModePicker: true,
+                selectionIndicator: false,
+                navigationHelpButton: false,
+                navigationInstructionsInitiallyVisible: false,
+                baseLayerPicker: false,
+            });
+
+            threeState.renderer = viewer;
+            threeState.viewer = viewer;
+            threeState.terrainHeight = 0;
+
+            // Remap camera controls to a predictable CAD-style scheme.
+            const controller = viewer.scene.screenSpaceCameraController;
+            controller.enableInputs = true;
+            controller.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
+            controller.translateEventTypes = [];
+            controller.zoomEventTypes = [
+                Cesium.CameraEventType.WHEEL,
+                Cesium.CameraEventType.PINCH,
+                {
+                    eventType: Cesium.CameraEventType.LEFT_DRAG,
+                    modifier: Cesium.KeyboardEventModifier.CTRL
+                }
+            ];
+            controller.tiltEventTypes = [];
+            controller.lookEventTypes = [];
+            viewer.scene.canvas.addEventListener("contextmenu", (event) => {
+                event.preventDefault();
+            });
+
+            const cameraInputHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+            let cameraDragActive = false;
+            let cameraPanActive = false;
+            const markCameraInteraction = () => {
+                threeState.userInteractingUntil = performance.now() + 250;
+            };
+            const startCameraDrag = () => {
+                cameraDragActive = true;
+                markCameraInteraction();
+            };
+            const stopCameraDrag = () => {
+                cameraDragActive = false;
+                cameraPanActive = false;
+                markCameraInteraction();
+            };
+            const startCameraPan = () => {
+                cameraPanActive = true;
+                startCameraDrag();
+            };
+            const panCameraByPixels = (movement) => {
+                if (!cameraPanActive || !movement.startPosition || !movement.endPosition) {
+                    return;
+                }
+
+                const camera = viewer.camera;
+                const dx = movement.endPosition.x - movement.startPosition.x;
+                const dy = movement.endPosition.y - movement.startPosition.y;
+                const distance = Math.max(
+                    30,
+                    Cesium.Cartesian3.magnitude(camera.position)
+                );
+                const metersPerPixel = distance / Math.max(threeViewport.clientWidth, threeViewport.clientHeight, 1);
+
+                camera.moveRight(-dx * metersPerPixel);
+                camera.moveUp(dy * metersPerPixel);
+                markCameraInteraction();
+            };
+            cameraInputHandler.setInputAction(startCameraDrag, Cesium.ScreenSpaceEventType.LEFT_DOWN);
+            cameraInputHandler.setInputAction(startCameraPan, Cesium.ScreenSpaceEventType.RIGHT_DOWN);
+            cameraInputHandler.setInputAction(startCameraPan, Cesium.ScreenSpaceEventType.LEFT_DOWN, Cesium.KeyboardEventModifier.SHIFT);
+            cameraInputHandler.setInputAction(startCameraDrag, Cesium.ScreenSpaceEventType.MIDDLE_DOWN);
+            cameraInputHandler.setInputAction(stopCameraDrag, Cesium.ScreenSpaceEventType.LEFT_UP);
+            cameraInputHandler.setInputAction(stopCameraDrag, Cesium.ScreenSpaceEventType.RIGHT_UP);
+            cameraInputHandler.setInputAction(stopCameraDrag, Cesium.ScreenSpaceEventType.MIDDLE_UP);
+            cameraInputHandler.setInputAction((movement) => {
+                panCameraByPixels(movement);
+                if (cameraDragActive) {
+                    markCameraInteraction();
+                }
+            }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+            cameraInputHandler.setInputAction(markCameraInteraction, Cesium.ScreenSpaceEventType.WHEEL);
+            threeState.cameraInputHandler = cameraInputHandler;
+
+            // Start async query for terrain height at center point
+            const centerCartographic = Cesium.Cartographic.fromDegrees(replayData.center.lon, replayData.center.lat);
+            Promise.resolve(viewer.terrainProvider).then((provider) => {
+                Cesium.sampleTerrainMostDetailed(provider, [centerCartographic])
+                    .then((updatedPositions) => {
+                        if (updatedPositions && updatedPositions[0] && updatedPositions[0].height !== undefined) {
+                            threeState.terrainHeight = updatedPositions[0].height;
+                            console.log("Terrain height at center loaded:", threeState.terrainHeight);
+                            if (is3DVisible) {
+                                rebuild3DScene();
+                            }
+                        }
+                    })
+                    .catch((err) => {
+                        console.error("Terrain height query failed, using default 0m:", err);
+                    });
+            });
+
+            // Adjust styling of Cesium widgets for cleaner look
+            const creditContainer = viewer.container.querySelector(".cesium-viewer-bottom");
+            if (creditContainer) {
+                creditContainer.style.display = "none";
+            }
+
+            return true;
+        }
+
+        function getAreaTransform() {
+            const terrainHeight = threeState.terrainHeight || 0;
+            const areaCenter = Cesium.Cartesian3.fromDegrees(replayData.center.lon, replayData.center.lat, terrainHeight);
+            return Cesium.Transforms.eastNorthUpToFixedFrame(areaCenter);
+        }
+
+        function reset3DCamera() {
+            const viewer = threeState.viewer;
+            if (!viewer) {
+                return;
+            }
+
+            threeState.cameraInitialized = false;
+            threeState.userInteractingUntil = 0;
+            const mode = cameraModeSelect.value;
+
+            if (mode === "tactical" || mode === "free") {
+                const areaTransform = getAreaTransform();
+                const visiblePoints = getActiveFilteredPoints();
+                let range = 1000;
+                if (visiblePoints.length) {
+                    const positions = visiblePoints.map(pointToCartesian);
+                    const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
+                    range = Math.max(boundingSphere.radius * 1.5, 300);
+                }
+
+                // Reset lookAtTransform to world coordinates before flying
+                viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+
+                viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(
+                    Cesium.Cartesian3.fromDegrees(replayData.center.lon, replayData.center.lat, threeState.terrainHeight || 0),
+                    range / 1.5
+                ), {
+                    duration: 1.5,
+                    offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-60), range),
+                    complete: () => {
+                        // Re-lock camera coordinate frame to competition area center
+                        viewer.camera.lookAtTransform(areaTransform);
+                    }
+                });
+            } else {
+                updateCameraState();
+            }
+        }
+
+
+        function rebuild3DScene() {
+            if (!is3DVisible || !initialize3DScene()) {
+                return;
+            }
+
+            const viewer = threeState.viewer;
+            viewer.entities.removeAll();
+            threeState.teamObjects.clear();
+
+            threeState.altitudeScale = 1.0;
+            
+            // Populate camera target dropdown with active teams
+            const previousTarget = cameraTargetSelect.value;
+            cameraTargetSelect.innerHTML = "";
+            let firstActiveTeam = null;
+            for (const team of replayData.teams) {
+                if (selectedTeams.has(team)) {
+                    if (firstActiveTeam === null) firstActiveTeam = team;
+                    const option = document.createElement("option");
+                    option.value = team;
+                    option.textContent = `Takım ${team}`;
+                    cameraTargetSelect.appendChild(option);
+                }
+            }
+            if (previousTarget && cameraTargetSelect.querySelector(`option[value="${previousTarget}"]`)) {
+                cameraTargetSelect.value = previousTarget;
+            } else if (firstActiveTeam !== null) {
+                cameraTargetSelect.value = firstActiveTeam;
+            }
+
+            const allRangePoints = getAllActiveRangePoints();
+            const visiblePoints = getActiveFilteredPoints();
+
+            if (!allRangePoints.length || !visiblePoints.length) {
+                threeHud.textContent = "Takım seçimi veya zaman aralığı boş.";
+                return;
+            }
+
+            threeState.minAlt = Math.min(...allRangePoints.map((point) => point.alt));
+
+            for (const team of replayData.teams) {
+                if (!selectedTeams.has(team)) {
+                    continue;
+                }
+
+                const teamPoints = getTeamPointsInActiveRange(team);
+                if (teamPoints.length < 1) {
+                    continue;
+                }
+
+                const colorStr = getTeamColor(team);
+                const color = Cesium.Color.fromCssColorString(colorStr);
+
+                // 1. Draw vertical projection lines and beads (initially hidden, will grow with time)
+                const sampledPoints = getSampledPoints(teamPoints, 26);
+                const projectionGroup = [];
+                for (const sampledPoint of sampledPoints) {
+                    const pos = pointToCartesian(sampledPoint);
+                    const terrainHeight = threeState.terrainHeight || 0;
+                    const groundPos = Cesium.Cartesian3.fromDegrees(sampledPoint.lon, sampledPoint.lat, terrainHeight);
+
+                    const verticalLine = viewer.entities.add({
+                        polyline: {
+                            positions: [groundPos, pos],
+                            width: 1,
+                            material: color.withAlpha(0.2),
+                        },
+                        show: false
+                    });
+
+                    const bead = viewer.entities.add({
+                        position: pos,
+                        point: {
+                            pixelSize: 5,
+                            color: color.withAlpha(0.5),
+                            outlineColor: Cesium.Color.WHITE,
+                            outlineWidth: 1
+                        },
+                        show: false
+                    });
+                    
+                    projectionGroup.push({
+                        entity: verticalLine,
+                        timestamp_ms: sampledPoint.timestamp_ms
+                    }, {
+                        entity: bead,
+                        timestamp_ms: sampledPoint.timestamp_ms
+                    });
+                }
+
+                // 2. Draw active UAV marker (3D Model with Fallback Point)
+                const firstPoint = teamPoints[0];
+                const startPos = pointToCartesian(firstPoint);
+                const initialYaw = getEstimatedYaw(teamPoints, 0);
+                const startOrientation = getOrientation(firstPoint, initialYaw);
+
+                const marker = viewer.entities.add({
+                    position: startPos,
+                    orientation: startOrientation,
+                    model: {
+                        uri: 'https://raw.githubusercontent.com/CesiumGS/cesium/main/Apps/SampleData/models/CesiumAir/Cesium_Air.glb',
+                        minimumPixelSize: 64,
+                        maximumScale: 20000,
+                        runAnimations: true
+                    },
+                    point: {
+                        pixelSize: 12,
+                        color: color,
+                        outlineColor: Cesium.Color.WHITE,
+                        outlineWidth: 2
+                    }
+                });
+
+                // 3. Draw progress line (drawn dynamically as replay plays)
+                const progressLine = viewer.entities.add({
+                    polyline: {
+                        positions: [startPos, startPos],
+                        width: 4,
+                        material: color,
+                    }
+                });
+
+                // 4. Draw active vertical ground line under the marker
+                const groundLine = viewer.entities.add({
+                    polyline: {
+                        positions: [
+                            Cesium.Cartesian3.fromDegrees(firstPoint.lon, firstPoint.lat, threeState.terrainHeight || 0),
+                            startPos
+                        ],
+                        width: 2,
+                        material: color.withAlpha(0.7),
+                    }
+                });
+
+                threeState.teamObjects.set(team, {
+                    points: teamPoints,
+                    marker,
+                    groundLine,
+                    progressLine,
+                    projectionGroup
+                });
+            }
+
+            reset3DCamera();
+            update3DReplayState();
+        }
+
+        function updateCameraState() {
+            if (!is3DVisible || !threeState.viewer) {
+                return;
+            }
+
+            const mode = cameraModeSelect.value;
+            const targetTeam = Number(cameraTargetSelect.value);
+            const viewer = threeState.viewer;
+            const userIsMovingCamera = performance.now() < (threeState.userInteractingUntil || 0);
+
+            if (mode === "tactical") {
+                viewer.trackedEntity = undefined;
+                const areaTransform = getAreaTransform();
+                if (!threeState.cameraInitialized || threeState.lastCameraMode !== mode) {
+                    threeState.cameraInitialized = true;
+                    threeState.lastCameraMode = mode;
+                    threeState.lastTargetTeam = null;
+                    const visiblePoints = getActiveFilteredPoints();
+                    let range = 1000;
+                    if (visiblePoints.length) {
+                        const positions = visiblePoints.map(pointToCartesian);
+                        const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
+                        range = Math.max(boundingSphere.radius * 1.5, 300);
+                    }
+                    viewer.camera.lookAtTransform(areaTransform, new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-60), range));
+                } else if (!userIsMovingCamera) {
+                    viewer.camera.lookAtTransform(areaTransform);
+                }
+                return;
+            }
+
+            if (mode === "free") {
+                viewer.trackedEntity = undefined;
+                const areaTransform = getAreaTransform();
+                if (!threeState.cameraInitialized || threeState.lastCameraMode !== mode) {
+                    threeState.cameraInitialized = true;
+                    threeState.lastCameraMode = mode;
+                    threeState.lastTargetTeam = null;
+                    viewer.camera.lookAtTransform(areaTransform);
+                }
+                return;
+            }
+
+            const object = threeState.teamObjects.get(targetTeam);
+            if (!object || !object.marker || !object.marker.show) {
+                viewer.trackedEntity = undefined;
+                const areaTransform = getAreaTransform();
+                viewer.camera.lookAtTransform(areaTransform);
+                return;
+            }
+
+            const position = object.marker.position;
+            if (!position) return;
+
+            if (mode === "follow") {
+                viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+                if (viewer.trackedEntity !== object.marker) {
+                    viewer.trackedEntity = object.marker;
+                }
+                return;
+            }
+
+            // Get active telemetry point
+            const absoluteTime = activeStartTimeMs + currentOffsetMs;
+            let currentPoint = null;
+            let currentIndex = -1;
+            for (let i = 0; i < object.points.length; i++) {
+                if (object.points[i].timestamp_ms <= absoluteTime) {
+                    currentPoint = object.points[i];
+                    currentIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            if (!currentPoint) return;
+
+            // Generate yaw-only model matrix so camera rotation remains level with the earth (no roll/pitch coordinate tilts)
+            const heading = getEstimatedYaw(object.points, currentIndex);
+            const orientation = Cesium.Transforms.headingPitchRollQuaternion(
+                position,
+                new Cesium.HeadingPitchRoll(heading, 0, 0)
+            );
+            const modelMatrix = Cesium.Matrix4.fromTranslationQuaternionRotationScale(
+                position,
+                orientation,
+                new Cesium.Cartesian3(1, 1, 1)
+            );
+
+            if (mode === "chase") {
+                viewer.trackedEntity = undefined;
+                if (!threeState.cameraInitialized || threeState.lastTargetTeam !== targetTeam || threeState.lastCameraMode !== mode) {
+                    threeState.cameraInitialized = true;
+                    threeState.lastTargetTeam = targetTeam;
+                    threeState.lastCameraMode = mode;
+                    const offset = new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-15), 100);
+                    viewer.camera.lookAtTransform(modelMatrix, offset);
+                } else if (!userIsMovingCamera) {
+                    // Save relative camera vectors in the old transform frame
+                    const localPos = Cesium.Cartesian3.clone(viewer.camera.position);
+                    const localDirection = Cesium.Cartesian3.clone(viewer.camera.direction);
+                    const localUp = Cesium.Cartesian3.clone(viewer.camera.up);
+                    const localRight = Cesium.Cartesian3.clone(viewer.camera.right);
+
+                    viewer.camera.lookAtTransform(modelMatrix);
+
+                    // Re-apply relative vectors in the new transform frame (prevents mouse pad / drag stutter)
+                    Cesium.Cartesian3.clone(localPos, viewer.camera.position);
+                    Cesium.Cartesian3.clone(localDirection, viewer.camera.direction);
+                    Cesium.Cartesian3.clone(localUp, viewer.camera.up);
+                    Cesium.Cartesian3.clone(localRight, viewer.camera.right);
+                }
+            } else if (mode === "cockpit") {
+                viewer.trackedEntity = undefined;
+                if (!threeState.cameraInitialized || threeState.lastTargetTeam !== targetTeam || threeState.lastCameraMode !== mode) {
+                    threeState.cameraInitialized = true;
+                    threeState.lastTargetTeam = targetTeam;
+                    threeState.lastCameraMode = mode;
+                    const offset = new Cesium.HeadingPitchRange(0, 0, 0.5);
+                    viewer.camera.lookAtTransform(modelMatrix, offset);
+                } else if (!userIsMovingCamera) {
+                    // Save relative camera vectors
+                    const localPos = Cesium.Cartesian3.clone(viewer.camera.position);
+                    const localDirection = Cesium.Cartesian3.clone(viewer.camera.direction);
+                    const localUp = Cesium.Cartesian3.clone(viewer.camera.up);
+                    const localRight = Cesium.Cartesian3.clone(viewer.camera.right);
+
+                    viewer.camera.lookAtTransform(modelMatrix);
+
+                    // Re-apply relative vectors
+                    Cesium.Cartesian3.clone(localPos, viewer.camera.position);
+                    Cesium.Cartesian3.clone(localDirection, viewer.camera.direction);
+                    Cesium.Cartesian3.clone(localUp, viewer.camera.up);
+                    Cesium.Cartesian3.clone(localRight, viewer.camera.right);
+                }
+            } else if (mode === "orbit") {
+                viewer.trackedEntity = undefined;
+                const transform = Cesium.Transforms.eastNorthUpToFixedFrame(position);
+                if (!threeState.cameraInitialized || threeState.lastTargetTeam !== targetTeam || threeState.lastCameraMode !== mode) {
+                    threeState.cameraInitialized = true;
+                    threeState.lastTargetTeam = targetTeam;
+                    threeState.lastCameraMode = mode;
+                    viewer.camera.lookAtTransform(transform, new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-30), 120));
+                } else if (!userIsMovingCamera) {
+                    // Save relative camera vectors
+                    const localPos = Cesium.Cartesian3.clone(viewer.camera.position);
+                    const localDirection = Cesium.Cartesian3.clone(viewer.camera.direction);
+                    const localUp = Cesium.Cartesian3.clone(viewer.camera.up);
+                    const localRight = Cesium.Cartesian3.clone(viewer.camera.right);
+
+                    viewer.camera.lookAtTransform(transform);
+
+                    // Re-apply relative vectors
+                    Cesium.Cartesian3.clone(localPos, viewer.camera.position);
+                    Cesium.Cartesian3.clone(localDirection, viewer.camera.direction);
+                    Cesium.Cartesian3.clone(localUp, viewer.camera.up);
+                    Cesium.Cartesian3.clone(localRight, viewer.camera.right);
+                }
+            }
+        }
+
+        function handleCameraModeChange() {
+            const viewer = threeState.viewer;
+            if (!viewer) return;
+
+            viewer.trackedEntity = undefined;
+            threeState.lastOrbitTarget = null;
+            threeState.cameraInitialized = false;
+            threeState.userInteractingUntil = 0;
+
+            const mode = cameraModeSelect.value;
+            if (mode === "tactical") {
+                reset3DCamera();
+            } else {
+                updateCameraState();
+            }
+        }
+
+        function update3DReplayState() {
+            if (!is3DVisible || !threeState.viewer) {
+                return;
+            }
+
+            const absoluteTime = activeStartTimeMs + currentOffsetMs;
+            let activeMarkerCount = 0;
+            const hudRows = [];
+
+            for (const [team, object] of threeState.teamObjects.entries()) {
+                let currentPoint = null;
+                let currentIndex = -1;
+                
+                for (let i = 0; i < object.points.length; i++) {
+                    if (object.points[i].timestamp_ms <= absoluteTime) {
+                        currentPoint = object.points[i];
+                        currentIndex = i;
+                    } else {
+                        break;
+                    }
+                }
+
+                if (!currentPoint) {
+                    object.marker.show = false;
+                    object.groundLine.show = false;
+                    object.progressLine.show = false;
+                    continue;
+                }
+
+                const position = pointToCartesian(currentPoint);
+                const terrainHeight = threeState.terrainHeight || 0;
+                const groundPosition = Cesium.Cartesian3.fromDegrees(currentPoint.lon, currentPoint.lat, terrainHeight);
+
+                object.marker.show = true;
+                object.marker.position = position;
+                
+                const heading = getEstimatedYaw(object.points, currentIndex);
+                object.marker.orientation = getOrientation(currentPoint, heading);
+
+                object.groundLine.show = true;
+                object.groundLine.polyline.positions = [groundPosition, position];
+
+                object.progressLine.show = true;
+                const progressPositions = object.points
+                    .slice(0, currentIndex + 1)
+                    .map(pointToCartesian);
+                progressPositions.push(position);
+                object.progressLine.polyline.positions = progressPositions;
+
+                // Update visibility of projection lines and beads (ArduPilot style)
+                if (object.projectionGroup) {
+                    for (const item of object.projectionGroup) {
+                        item.entity.show = (item.timestamp_ms <= absoluteTime);
+                    }
+                }
+
+                activeMarkerCount += 1;
+                hudRows.push(`Takım ${team}: ${formatNumber(currentPoint.alt, 1)} m irtifa`);
+            }
+
+            threeHud.innerHTML =
+                `<strong>Zaman:</strong> ${escapeHtml(formatDate(absoluteTime))}<br>` +
+                `<strong>Aktif marker:</strong> ${activeMarkerCount}<br>` +
+                escapeHtml(hudRows.slice(0, 5).join(" | ")) +
+                (hudRows.length > 5 ? ` | +${hudRows.length - 5} takım` : "");
+
+            updateCameraState();
+        }
+
+        function open3DView() {
+            is3DVisible = true;
+            open3DBtn.classList.add("active");
+            
+            // Show Cesium Viewport, Tools, HUD and Controls Info
+            threeViewport.style.display = "block";
+            threeTools.style.display = "inline-flex";
+            threeTools.classList.add("active");
+            threeHud.classList.add("active");
+            threeHud.style.display = "block";
+            threeControlsInfo.classList.add("active");
+
+            // Hide Leaflet Map
+            document.getElementById("map").style.display = "none";
+
+            requestAnimationFrame(() => {
+                if (!initialize3DScene()) {
+                    close3DView();
+                    return;
+                }
+
+                resize3DRenderer();
+                rebuild3DScene();
+            });
+        }
+
+        function close3DView() {
+            is3DVisible = false;
+            open3DBtn.classList.remove("active");
+
+            // Hide Cesium Viewport, Tools, HUD and Controls Info
+            threeViewport.style.display = "none";
+            threeTools.style.display = "none";
+            threeTools.classList.remove("active");
+            threeHud.classList.remove("active");
+            threeHud.style.display = "none";
+            threeControlsInfo.classList.remove("active");
+
+            // Show Leaflet Map
+            document.getElementById("map").style.display = "block";
+
+            if (map) {
+                map.invalidateSize();
+            }
+        }
+
+        function rebuildHeatmapLayer() {
+            if (heatmapLayer) {
+                map.removeLayer(heatmapLayer);
+                heatmapLayer = null;
+            }
+
+            if (!isHeatmapVisible) {
+                return;
+            }
+
+            const points = getActiveFilteredPoints();
+
+            if (!points.length) {
+                return;
+            }
+
+            const minAlt = Math.min(...points.map((point) => point.alt));
+            const maxAlt = Math.max(...points.map((point) => point.alt));
+            const altRange = Math.max(1, maxAlt - minAlt);
+
+            const heatPoints = points.map((point) => {
+                const weight = 0.4 + ((point.alt - minAlt) / altRange) * 0.6;
+                return [point.lat, point.lon, weight];
+            });
+
+            heatmapLayer = L.heatLayer(heatPoints, {
+                radius: 28,
+                blur: 20,
+                maxZoom: 17,
+                minOpacity: 0.35
+            }).addTo(map);
+        }
+
+        function metersToLatDegrees(meters) {
+            return meters / 111320;
+        }
+
+        function metersToLonDegrees(meters, latitude) {
+            return meters / (111320 * Math.cos(latitude * Math.PI / 180));
+        }
+
+        function rebuildGridLayer() {
+            if (gridLayer) {
+                map.removeLayer(gridLayer);
+                gridLayer = null;
+            }
+
+            if (!isGridVisible) {
+                return;
+            }
+
+            const points = getActiveFilteredPoints();
+
+            if (!points.length) {
+                return;
+            }
+
+            gridLayer = L.layerGroup().addTo(map);
+
+            const minLat = Math.min(...points.map((point) => point.lat));
+            const maxLat = Math.max(...points.map((point) => point.lat));
+            const minLon = Math.min(...points.map((point) => point.lon));
+            const maxLon = Math.max(...points.map((point) => point.lon));
+            const centerLat = (minLat + maxLat) / 2;
+
+            const latStep = metersToLatDegrees(gridCellSizeMeters);
+            const lonStep = metersToLonDegrees(gridCellSizeMeters, centerLat);
+
+            const cells = new Map();
+
+            for (const point of points) {
+                const latIndex = Math.floor((point.lat - minLat) / latStep);
+                const lonIndex = Math.floor((point.lon - minLon) / lonStep);
+                const key = `${latIndex}:${lonIndex}`;
+
+                if (!cells.has(key)) {
+                    cells.set(key, {
+                        latIndex,
+                        lonIndex,
+                        count: 0,
+                        teams: new Set()
+                    });
+                }
+
+                const cell = cells.get(key);
+                cell.count += 1;
+                cell.teams.add(point.team);
+            }
+
+            const maxCount = Math.max(...Array.from(cells.values()).map((cell) => cell.count));
+
+            for (const cell of cells.values()) {
+                const south = minLat + cell.latIndex * latStep;
+                const north = south + latStep;
+                const west = minLon + cell.lonIndex * lonStep;
+                const east = west + lonStep;
+
+                const intensity = cell.count / maxCount;
+                const opacity = 0.08 + intensity * 0.32;
+
+                const rectangle = L.rectangle(
+                    [
+                        [south, west],
+                        [north, east]
+                    ],
+                    {
+                        color: "#60a5fa",
+                        weight: 1,
+                        fillColor: "#3b82f6",
+                        fillOpacity: opacity
+                    }
+                );
+
+                rectangle.bindPopup(
+                    `<strong>Grid Hücresi</strong><br>` +
+                    `Yaklaşık boyut: ${gridCellSizeMeters}m x ${gridCellSizeMeters}m<br>` +
+                    `Kayıt sayısı: ${cell.count}<br>` +
+                    `Takımlar: ${Array.from(cell.teams).sort((a, b) => a - b).join(", ")}`
+                );
+
+                rectangle.addTo(gridLayer);
+            }
+        }
+
+        function rebuildMapAnalysisLayers() {
+            rebuildHeatmapLayer();
+            rebuildGridLayer();
+        }
+
+        function initializeTeams() {
+            for (const team of replayData.teams) {
+                const color = getTeamColor(team);
+
+                const marker = L.circleMarker([replayData.center.lat, replayData.center.lon], {
+                    radius: 7,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 1
+                }).addTo(map);
+
+                const polyline = L.polyline([], {
+                    color: color,
+                    weight: 3,
+                    opacity: 0.8
+                }).addTo(map);
+
+                const startMarker = L.circleMarker([replayData.center.lat, replayData.center.lon], {
+                    radius: 5,
+                    color: color,
+                    fillColor: "#ffffff",
+                    fillOpacity: 1,
+                    opacity: 0
+                }).addTo(map);
+
+                const endMarker = L.circleMarker([replayData.center.lat, replayData.center.lon], {
+                    radius: 5,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 1,
+                    opacity: 0
+                }).addTo(map);
+
+                teamState.set(team, {
+                    marker,
+                    polyline,
+                    startMarker,
+                    endMarker,
+                    points: []
+                });
+            }
+        }
+
+        function initializeTeamList() {
+            for (const team of replayData.teams) {
+                const color = getTeamColor(team);
+
+                const item = document.createElement("div");
+                item.className = "team-item";
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = true;
+                checkbox.dataset.team = team;
+                checkbox.className = "team-checkbox";
+
+                const dot = document.createElement("span");
+                dot.className = "team-color";
+                dot.style.background = color;
+
+                const text = document.createElement("span");
+                text.className = "team-name";
+                text.textContent = `Takım ${team}`;
+
+                const analysisButton = document.createElement("button");
+                analysisButton.type = "button";
+                analysisButton.className = "team-analysis-btn";
+                analysisButton.textContent = "Analiz";
+
+                checkbox.addEventListener("change", () => {
+                    if (checkbox.checked) {
+                        selectedTeams.add(team);
+                    } else {
+                        selectedTeams.delete(team);
+                    }
+
+                    renderAt(currentOffsetMs);
+                    rebuildMapAnalysisLayers();
+                    rebuild3DScene();
+                });
+
+                analysisButton.addEventListener("click", () => {
+                    openTeamAnalysis(team);
+                });
+
+                item.appendChild(checkbox);
+                item.appendChild(dot);
+                item.appendChild(text);
+                item.appendChild(analysisButton);
+                teamList.appendChild(item);
+            }
+        }
+
+        function calculateTeamAnalysis(team) {
+            const points = getTeamPointsInActiveRange(team);
+
+            if (!points.length) {
+                return {
+                    team,
+                    points,
+                    pointCount: 0
+                };
+            }
+
+            let totalDistanceMeters = 0;
+            let totalClimbMeters = 0;
+            let totalDescentMeters = 0;
+            let maxSpeedMps = 0;
+            let maxSpeedSegment = null;
+            let largestGapMs = 0;
+            let largestGapSegment = null;
+            const intervalsMs = [];
+            const altitudes = points.map((point) => point.alt);
+            const minAlt = Math.min(...altitudes);
+            const maxAlt = Math.max(...altitudes);
+            const avgAlt = altitudes.reduce((sum, alt) => sum + alt, 0) / altitudes.length;
+            const altitudeVariance = altitudes.reduce((sum, alt) => {
+                return sum + Math.pow(alt - avgAlt, 2);
+            }, 0) / altitudes.length;
+
+            for (let index = 1; index < points.length; index += 1) {
+                const previous = points[index - 1];
+                const current = points[index];
+                const deltaMs = current.timestamp_ms - previous.timestamp_ms;
+                const distanceMeters = haversineDistanceMeters(previous, current);
+                const altitudeDelta = current.alt - previous.alt;
+
+                totalDistanceMeters += distanceMeters;
+
+                if (altitudeDelta > 0) {
+                    totalClimbMeters += altitudeDelta;
+                } else {
+                    totalDescentMeters += Math.abs(altitudeDelta);
+                }
+
+                if (deltaMs > 0) {
+                    intervalsMs.push(deltaMs);
+
+                    const speedMps = distanceMeters / (deltaMs / 1000);
+                    if (speedMps > maxSpeedMps) {
+                        maxSpeedMps = speedMps;
+                        maxSpeedSegment = {
+                            speedMps,
+                            start: previous,
+                            end: current
+                        };
+                    }
+
+                    if (deltaMs > largestGapMs) {
+                        largestGapMs = deltaMs;
+                        largestGapSegment = {
+                            gapMs: deltaMs,
+                            start: previous,
+                            end: current
+                        };
+                    }
+                }
+            }
+
+            const sortedIntervals = [...intervalsMs].sort((a, b) => a - b);
+            const medianIntervalMs = sortedIntervals.length
+                ? sortedIntervals[Math.floor(sortedIntervals.length / 2)]
+                : 0;
+            const expectedGapMs = Math.max(10000, medianIntervalMs * 4);
+            const suspiciousGaps = intervalsMs.filter((interval) => interval > expectedGapMs);
+            const startPoint = points[0];
+            const endPoint = points[points.length - 1];
+            const durationMs = endPoint.timestamp_ms - startPoint.timestamp_ms;
+            const durationSeconds = Math.max(1, durationMs / 1000);
+            const directDistanceMeters = haversineDistanceMeters(startPoint, endPoint);
+            const avgSpeedMps = totalDistanceMeters / durationSeconds;
+            const routeEfficiency = totalDistanceMeters > 0
+                ? (directDistanceMeters / totalDistanceMeters) * 100
+                : 0;
+            const continuityScore = intervalsMs.length
+                ? Math.max(0, 100 - (suspiciousGaps.length / intervalsMs.length) * 100)
+                : 100;
+            const highestPoint = points.reduce((best, point) => point.alt > best.alt ? point : best, points[0]);
+            const lowestPoint = points.reduce((best, point) => point.alt < best.alt ? point : best, points[0]);
+
+            return {
+                team,
+                points,
+                pointCount: points.length,
+                startPoint,
+                endPoint,
+                durationMs,
+                totalDistanceMeters,
+                directDistanceMeters,
+                avgSpeedMps,
+                maxSpeedMps,
+                maxSpeedSegment,
+                minAlt,
+                maxAlt,
+                avgAlt,
+                altitudeStdDev: Math.sqrt(altitudeVariance),
+                totalClimbMeters,
+                totalDescentMeters,
+                routeEfficiency,
+                continuityScore,
+                medianIntervalMs,
+                largestGapMs,
+                largestGapSegment,
+                suspiciousGapCount: suspiciousGaps.length,
+                highestPoint,
+                lowestPoint
+            };
+        }
+
+        function metricCard(label, value, note = "") {
+            return `
+                <div class="metric-card">
+                    <div class="metric-label">${escapeHtml(label)}</div>
+                    <div class="metric-value">${escapeHtml(value)}</div>
+                    ${note ? `<div class="metric-note">${escapeHtml(note)}</div>` : ""}
+                </div>
+            `;
+        }
+
+        function profileRow(label, value, maxValue, displayValue, color) {
+            const width = maxValue > 0 ? Math.min(100, Math.max(4, (value / maxValue) * 100)) : 0;
+
+            return `
+                <div class="profile-row">
+                    <div>${escapeHtml(label)}</div>
+                    <div class="profile-track">
+                        <div class="profile-fill" style="width: ${width}%; background: ${color};"></div>
+                    </div>
+                    <div>${escapeHtml(displayValue)}</div>
+                </div>
+            `;
+        }
+
+        function renderTeamAnalysis(team) {
+            const analysis = calculateTeamAnalysis(team);
+            const color = getTeamColor(team);
+
+            analysisTitle.textContent = `Takım ${team} Detaylı Analiz`;
+            analysisColorDot.style.background = color;
+            activeAnalysisTeam = team;
+
+            if (!analysis.pointCount) {
+                analysisSubtitle.textContent = "Seçili zaman aralığında veri yok.";
+                analysisBody.innerHTML = `
+                    <div class="analysis-section">
+                        <h3>Veri Durumu</h3>
+                        <div class="small">Bu takım için aktif zaman aralığında kayıt bulunamadı.</div>
+                    </div>
+                `;
+                return;
+            }
+
+            analysisSubtitle.textContent =
+                `${formatDate(analysis.startPoint.timestamp_ms)} → ${formatDate(analysis.endPoint.timestamp_ms)} | ${analysis.pointCount} kayıt`;
+
+            const maxProfileValue = Math.max(
+                analysis.maxSpeedMps * 3.6,
+                analysis.maxAlt,
+                analysis.totalClimbMeters,
+                analysis.totalDistanceMeters / 1000,
+                1
+            );
+            const qualityStatus = analysis.continuityScore >= 95
+                ? "Temiz"
+                : analysis.continuityScore >= 80
+                    ? "İzlenmeli"
+                    : "Riskli";
+
+            const eventRows = [
+                {
+                    type: "En yüksek irtifa",
+                    time: analysis.highestPoint.time,
+                    value: `${formatNumber(analysis.highestPoint.alt, 1)} m`,
+                    detail: `${formatNumber(analysis.highestPoint.lat, 6)}, ${formatNumber(analysis.highestPoint.lon, 6)}`
+                },
+                {
+                    type: "En düşük irtifa",
+                    time: analysis.lowestPoint.time,
+                    value: `${formatNumber(analysis.lowestPoint.alt, 1)} m`,
+                    detail: `${formatNumber(analysis.lowestPoint.lat, 6)}, ${formatNumber(analysis.lowestPoint.lon, 6)}`
+                }
+            ];
+
+            if (analysis.maxSpeedSegment) {
+                eventRows.push({
+                    type: "En yüksek segment hızı",
+                    time: analysis.maxSpeedSegment.end.time,
+                    value: `${formatNumber(analysis.maxSpeedSegment.speedMps * 3.6, 1)} km/sa`,
+                    detail: `${formatNumber(haversineDistanceMeters(analysis.maxSpeedSegment.start, analysis.maxSpeedSegment.end), 1)} m segment`
+                });
+            }
+
+            if (analysis.largestGapSegment) {
+                eventRows.push({
+                    type: "En büyük veri boşluğu",
+                    time: analysis.largestGapSegment.start.time,
+                    value: formatDuration(analysis.largestGapSegment.gapMs),
+                    detail: `Sonraki kayıt: ${analysis.largestGapSegment.end.time}`
+                });
+            }
+
+            analysisBody.innerHTML = `
+                <div class="analysis-grid">
+                    ${metricCard("Toplam Mesafe", `${formatNumber(analysis.totalDistanceMeters / 1000, 2)} km`, `Direkt: ${formatNumber(analysis.directDistanceMeters / 1000, 2)} km`)}
+                    ${metricCard("Ortalama Hız", `${formatNumber(analysis.avgSpeedMps * 3.6, 1)} km/sa`, `Maks: ${formatNumber(analysis.maxSpeedMps * 3.6, 1)} km/sa`)}
+                    ${metricCard("İrtifa Bandı", `${formatNumber(analysis.minAlt, 1)} - ${formatNumber(analysis.maxAlt, 1)} m`, `Ort: ${formatNumber(analysis.avgAlt, 1)} m`)}
+                    ${metricCard("Veri Kalitesi", `%${formatNumber(analysis.continuityScore, 0)}`, qualityStatus)}
+                    ${metricCard("Uçuş Süresi", formatDuration(analysis.durationMs), `${analysis.pointCount} telemetri kaydı`)}
+                    ${metricCard("Tırmanış", `${formatNumber(analysis.totalClimbMeters, 1)} m`, `Alçalma: ${formatNumber(analysis.totalDescentMeters, 1)} m`)}
+                    ${metricCard("Rota Verimi", `%${formatNumber(analysis.routeEfficiency, 0)}`, "Direkt mesafe / izlenen yol")}
+                    ${metricCard("İrtifa Stabilitesi", `${formatNumber(analysis.altitudeStdDev, 1)} m`, "Standart sapma")}
+                </div>
+
+                <div class="analysis-section">
+                    <h3>Performans Profili</h3>
+                    <div class="profile-bars">
+                        ${profileRow("Mesafe", analysis.totalDistanceMeters / 1000, maxProfileValue, `${formatNumber(analysis.totalDistanceMeters / 1000, 2)} km`, color)}
+                        ${profileRow("Maks hız", analysis.maxSpeedMps * 3.6, maxProfileValue, `${formatNumber(analysis.maxSpeedMps * 3.6, 1)} km/sa`, "#38bdf8")}
+                        ${profileRow("Maks irtifa", analysis.maxAlt, maxProfileValue, `${formatNumber(analysis.maxAlt, 1)} m`, "#22c55e")}
+                        ${profileRow("Tırmanış", analysis.totalClimbMeters, maxProfileValue, `${formatNumber(analysis.totalClimbMeters, 1)} m`, "#f59e0b")}
+                        ${profileRow("Süreklilik", analysis.continuityScore, 100, `%${formatNumber(analysis.continuityScore, 0)}`, "#a78bfa")}
+                    </div>
+                </div>
+
+                <div class="analysis-section">
+                    <h3>Veri Kalitesi</h3>
+                    <div class="quality-list">
+                        <div class="quality-item">
+                            <span>Medyan kayıt aralığı</span>
+                            <span class="quality-status">${formatDuration(analysis.medianIntervalMs)}</span>
+                        </div>
+                        <div class="quality-item">
+                            <span>En büyük kayıt boşluğu</span>
+                            <span class="quality-status">${formatDuration(analysis.largestGapMs)}</span>
+                        </div>
+                        <div class="quality-item">
+                            <span>Şüpheli boşluk sayısı</span>
+                            <span class="quality-status">${analysis.suspiciousGapCount}</span>
+                        </div>
+                        <div class="quality-item">
+                            <span>Başlangıç / bitiş koordinatı</span>
+                            <span class="quality-status">${formatNumber(analysis.startPoint.lat, 5)}, ${formatNumber(analysis.startPoint.lon, 5)} → ${formatNumber(analysis.endPoint.lat, 5)}, ${formatNumber(analysis.endPoint.lon, 5)}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="analysis-section">
+                    <h3>Kritik Olaylar</h3>
+                    <table class="analysis-table">
+                        <thead>
+                            <tr>
+                                <th>Olay</th>
+                                <th>Zaman</th>
+                                <th>Değer</th>
+                                <th>Detay</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${eventRows.map((row) => `
+                                <tr>
+                                    <td>${escapeHtml(row.type)}</td>
+                                    <td>${escapeHtml(row.time)}</td>
+                                    <td>${escapeHtml(row.value)}</td>
+                                    <td>${escapeHtml(row.detail)}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function focusTeamOnMap(team) {
+            const points = getTeamPointsInActiveRange(team);
+
+            if (!points.length) {
+                return;
+            }
+
+            selectedTeams = new Set([team]);
+
+            document.querySelectorAll(".team-checkbox").forEach((checkbox) => {
+                checkbox.checked = Number(checkbox.dataset.team) === team;
+            });
+
+            renderAt(currentOffsetMs);
+            rebuildMapAnalysisLayers();
+            rebuild3DScene();
+            fitMapToPoints(points);
+        }
+
+        function openTeamAnalysis(team) {
+            focusTeamOnMap(team);
+            renderTeamAnalysis(team);
+            analysisOverlay.classList.add("open");
+            analysisOverlay.setAttribute("aria-hidden", "false");
+        }
+
+        function closeTeamAnalysis() {
+            analysisOverlay.classList.remove("open");
+            analysisOverlay.setAttribute("aria-hidden", "true");
+            activeAnalysisTeam = null;
+        }
+
+        function escapeCsvValue(value) {
+            const text = String(value ?? "");
+            return `"${text.replaceAll('"', '""')}"`;
+        }
+
+        function exportTeamSummariesCsv() {
+            const headers = [
+                "TakimNo",
+                "KayitSayisi",
+                "BaslangicZamani",
+                "BitisZamani",
+                "SureMs",
+                "MinIrtifa",
+                "MaxIrtifa",
+                "OrtalamaIrtifa",
+                "BaslangicEnlem",
+                "BaslangicBoylam",
+                "BitisEnlem",
+                "BitisBoylam"
+            ];
+
+            const rows = replayData.team_summaries.map((summary) => [
+                summary.team,
+                summary.point_count,
+                summary.start_time,
+                summary.end_time,
+                summary.duration_ms,
+                summary.min_alt,
+                summary.max_alt,
+                summary.avg_alt,
+                summary.first_lat,
+                summary.first_lon,
+                summary.last_lat,
+                summary.last_lon
+            ]);
+
+            const csvContent = [
+                headers.map(escapeCsvValue).join(","),
+                ...rows.map((row) => row.map(escapeCsvValue).join(","))
+            ].join("\n");
+
+            const blob = new Blob([csvContent], {
+                type: "text/csv;charset=utf-8;"
+            });
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = "takim_analizi.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            URL.revokeObjectURL(url);
+        }
+
+        function exportCurrentTeamAnalysisCsv() {
+            if (activeAnalysisTeam === null) {
+                exportTeamSummariesCsv();
+                return;
+            }
+
+            const analysis = calculateTeamAnalysis(activeAnalysisTeam);
+
+            if (!analysis.pointCount) {
+                alert("Bu takım için aktif zaman aralığında export edilecek veri yok.");
+                return;
+            }
+
+            const rows = [
+                ["TakimNo", analysis.team],
+                ["AktifBaslangic", formatDate(activeStartTimeMs)],
+                ["AktifBitis", formatDate(activeEndTimeMs)],
+                ["KayitSayisi", analysis.pointCount],
+                ["UcusSuresiMs", analysis.durationMs],
+                ["ToplamMesafeMetre", analysis.totalDistanceMeters],
+                ["DirektMesafeMetre", analysis.directDistanceMeters],
+                ["OrtalamaHizKmh", analysis.avgSpeedMps * 3.6],
+                ["MaksHizKmh", analysis.maxSpeedMps * 3.6],
+                ["MinIrtifa", analysis.minAlt],
+                ["MaxIrtifa", analysis.maxAlt],
+                ["OrtalamaIrtifa", analysis.avgAlt],
+                ["IrtifaStdSapma", analysis.altitudeStdDev],
+                ["ToplamTirmanisMetre", analysis.totalClimbMeters],
+                ["ToplamAlcalisMetre", analysis.totalDescentMeters],
+                ["RotaVerimiYuzde", analysis.routeEfficiency],
+                ["VeriSurekliligiYuzde", analysis.continuityScore],
+                ["MedyanKayitAraligiMs", analysis.medianIntervalMs],
+                ["EnBuyukKayitBosluguMs", analysis.largestGapMs],
+                ["SupheliBoslukSayisi", analysis.suspiciousGapCount],
+                ["BaslangicEnlem", analysis.startPoint.lat],
+                ["BaslangicBoylam", analysis.startPoint.lon],
+                ["BitisEnlem", analysis.endPoint.lat],
+                ["BitisBoylam", analysis.endPoint.lon]
+            ];
+
+            const csvContent = rows
+                .map((row) => row.map(escapeCsvValue).join(","))
+                .join("\n");
+
+            const blob = new Blob([csvContent], {
+                type: "text/csv;charset=utf-8;"
+            });
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = `takim_${activeAnalysisTeam}_detayli_analiz.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            URL.revokeObjectURL(url);
+        }
+
+        function clearMapState() {
+            for (const [team, state] of teamState.entries()) {
+                state.points = [];
+                state.polyline.setLatLngs([]);
+                state.marker.setLatLng([replayData.center.lat, replayData.center.lon]);
+                state.marker.setStyle({
+                    opacity: 0,
+                    fillOpacity: 0
+                });
+
+                state.startMarker.setStyle({
+                    opacity: 0,
+                    fillOpacity: 0
+                });
+
+                state.endMarker.setStyle({
+                    opacity: 0,
+                    fillOpacity: 0
+                });
+            }
+        }
+
+        function renderAt(offsetMs) {
+            currentOffsetMs = Math.max(0, Math.min(offsetMs, activeDurationMs));
+            timeSlider.value = currentOffsetMs;
+
+            clearMapState();
+
+            const absoluteTime = activeStartTimeMs + currentOffsetMs;
+            currentTimeText.textContent = formatDate(absoluteTime);
+
+            for (const point of replayData.points) {
+                if (point.timestamp_ms < activeStartTimeMs) {
+                    continue;
+                }
+
+                if (point.timestamp_ms > absoluteTime) {
+                    break;
+                }
+
+                if (point.timestamp_ms > activeEndTimeMs) {
+                    break;
+                }
+
+                if (!selectedTeams.has(point.team)) {
+                    continue;
+                }
+
+                const state = teamState.get(point.team);
+                const latLng = [point.lat, point.lon];
+                const isFirstPoint = state.points.length === 0;
+
+                state.points.push(latLng);
+                state.polyline.setLatLngs(state.points);
+
+                if (isFirstPoint) {
+                    state.startMarker.setLatLng(latLng);
+                    state.startMarker.setStyle({
+                        opacity: 1,
+                        fillOpacity: 1
+                    });
+                    state.startMarker.bindPopup(
+                        `<strong>Takım ${point.team} Başlangıç</strong><br>` +
+                        `Zaman: ${point.time}<br>` +
+                        `Enlem: ${point.lat}<br>` +
+                        `Boylam: ${point.lon}<br>` +
+                        `İrtifa: ${point.alt}`
+                    );
+                }
+
+                state.endMarker.setLatLng(latLng);
+                state.endMarker.setStyle({
+                    opacity: 1,
+                    fillOpacity: 1
+                });
+
+                state.marker.setLatLng(latLng);
+                state.marker.setStyle({
+                    opacity: 1,
+                    fillOpacity: 1
+                });
+                state.marker.bindPopup(
+                    `<strong>Takım ${point.team}</strong><br>` +
+                    `Zaman: ${point.time}<br>` +
+                    `Enlem: ${point.lat}<br>` +
+                    `Boylam: ${point.lon}<br>` +
+                    `İrtifa: ${point.alt}`
+                );
+                state.endMarker.bindPopup(
+                    `<strong>Takım ${point.team} Son Konum</strong><br>` +
+                    `Zaman: ${point.time}<br>` +
+                    `Enlem: ${point.lat}<br>` +
+                    `Boylam: ${point.lon}<br>` +
+                    `İrtifa: ${point.alt}`
+                );
+            }
+
+            rebuildMapAnalysisLayers();
+            update3DReplayState();
+        }
+
+        function animationLoop(timestamp) {
+            if (!isPlaying) {
+                lastFrameTime = null;
+                return;
+            }
+
+            if (lastFrameTime === null) {
+                lastFrameTime = timestamp;
+            }
+
+            const delta = timestamp - lastFrameTime;
+            lastFrameTime = timestamp;
+
+            const speed = Number(speedSelect.value);
+            const nextOffset = currentOffsetMs + delta * speed;
+
+            if (nextOffset >= activeDurationMs) {
+                isPlaying = false;
+                playPauseBtn.textContent = "Play";
+                renderAt(activeDurationMs);
+                return;
+            }
+
+            renderAt(nextOffset);
+            requestAnimationFrame(animationLoop);
+        }
+
+        playPauseBtn.addEventListener("click", () => {
+            isPlaying = !isPlaying;
+            playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+
+            if (isPlaying) {
+                requestAnimationFrame(animationLoop);
+            }
+        });
+
+        resetBtn.addEventListener("click", () => {
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            renderAt(0);
+        });
+
+        timeSlider.addEventListener("input", () => {
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            renderAt(Number(timeSlider.value));
+        });
+
+        quickJumpButtons.forEach((button) => {
+            button.addEventListener("click", () => {
+                isPlaying = false;
+                playPauseBtn.textContent = "Play";
+
+                const deltaMs = Number(button.dataset.ms);
+                renderAt(currentOffsetMs + deltaMs);
+            });
+        });
+
+        showAllTeamsBtn.addEventListener("click", () => {
+            selectedTeams = new Set(replayData.teams);
+
+            document.querySelectorAll(".team-checkbox").forEach((checkbox) => {
+                checkbox.checked = true;
+            });
+
+            renderAt(currentOffsetMs);
+            rebuildMapAnalysisLayers();
+            rebuild3DScene();
+        });
+
+        hideAllTeamsBtn.addEventListener("click", () => {
+            selectedTeams = new Set();
+
+            document.querySelectorAll(".team-checkbox").forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+
+            renderAt(currentOffsetMs);
+            rebuildMapAnalysisLayers();
+            rebuild3DScene();
+        });
+
+        applyRangeBtn.addEventListener("click", () => {
+            const selectedStartMs = getSelectedRangeStartMs();
+            const selectedEndMs = getSelectedRangeEndMs();
+
+            if (selectedStartMs >= selectedEndMs) {
+                alert("Başlangıç zamanı bitiş zamanından küçük olmalı.");
+                return;
+            }
+
+            activeStartTimeMs = selectedStartMs;
+            activeEndTimeMs = selectedEndMs;
+            activeDurationMs = activeEndTimeMs - activeStartTimeMs;
+
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            timeSlider.max = activeDurationMs;
+            durationText.textContent = formatDuration(activeDurationMs);
+            updateActiveRangeInfo();
+            renderAt(0);
+            rebuildMapAnalysisLayers();
+            rebuild3DScene();
+
+            if (activeAnalysisTeam !== null) {
+                renderTeamAnalysis(activeAnalysisTeam);
+            }
+        });
+
+        resetRangeBtn.addEventListener("click", () => {
+            activeStartTimeMs = replayData.start_time_ms;
+            activeEndTimeMs = replayData.end_time_ms;
+            activeDurationMs = replayData.duration_ms;
+
+            rangeStartSlider.value = 0;
+            rangeEndSlider.value = replayData.duration_ms;
+
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            timeSlider.max = activeDurationMs;
+            durationText.textContent = formatDuration(activeDurationMs);
+            updateRangePreview();
+            renderAt(0);
+            rebuildMapAnalysisLayers();
+            rebuild3DScene();
+
+            if (activeAnalysisTeam !== null) {
+                renderTeamAnalysis(activeAnalysisTeam);
+            }
+        });
+
+        rangeStartSlider.addEventListener("input", () => {
+            updateRangePreview();
+        });
+
+        rangeEndSlider.addEventListener("input", () => {
+            updateRangePreview();
+        });
+
+        exportTeamSummaryBtn.addEventListener("click", () => {
+            exportCurrentTeamAnalysisCsv();
+        });
+
+        closeAnalysisBtn.addEventListener("click", () => {
+            closeTeamAnalysis();
+        });
+
+        analysisOverlay.addEventListener("click", (event) => {
+            if (event.target === analysisOverlay) {
+                closeTeamAnalysis();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && analysisOverlay.classList.contains("open")) {
+                closeTeamAnalysis();
+            }
+
+            if (event.key === "Escape" && is3DVisible) {
+                close3DView();
+            }
+        });
+
+        open3DBtn.addEventListener("click", () => {
+            if (is3DVisible) {
+                close3DView();
+            } else {
+                open3DView();
+            }
+        });
+
+        cameraModeSelect.addEventListener("change", handleCameraModeChange);
+        cameraTargetSelect.addEventListener("change", handleCameraModeChange);
+
+        reset3DCameraBtn.addEventListener("click", () => {
+            reset3DCamera();
+        });
+
+        toggleHeatmapBtn.addEventListener("click", () => {
+            isHeatmapVisible = !isHeatmapVisible;
+            toggleHeatmapBtn.classList.toggle("active", isHeatmapVisible);
+            rebuildHeatmapLayer();
+        });
+
+        toggleGridBtn.addEventListener("click", () => {
+            isGridVisible = !isGridVisible;
+            toggleGridBtn.classList.toggle("active", isGridVisible);
+            rebuildGridLayer();
+        });
+
+        fitAllBtn.addEventListener("click", () => {
+            fitMapToPoints(getActiveFilteredPoints());
+        });
+
+        function removeExistingTeamLayers() {
+            for (const state of teamState.values()) {
+                map.removeLayer(state.marker);
+                map.removeLayer(state.polyline);
+                map.removeLayer(state.startMarker);
+                map.removeLayer(state.endMarker);
+            }
+
+            teamState.clear();
+            teamList.innerHTML = "";
+        }
+
+        function initializeReplayDataset(dataset) {
+            isPlaying = false;
+            playPauseBtn.textContent = "Play";
+            currentOffsetMs = 0;
+            lastFrameTime = null;
+
+            if (is3DVisible) {
+                close3DView();
+            }
+
+            if (threeState.viewer) {
+                threeState.viewer.entities.removeAll();
+                threeState.teamObjects.clear();
+                threeState.cameraInitialized = false;
+            }
+
+            if (heatmapLayer) {
+                map.removeLayer(heatmapLayer);
+                heatmapLayer = null;
+            }
+
+            if (gridLayer) {
+                map.removeLayer(gridLayer);
+                gridLayer = null;
+            }
+
+            removeExistingTeamLayers();
+
+            replayData = dataset;
+            selectedTeams = new Set(replayData.teams);
+            activeStartTimeMs = replayData.start_time_ms;
+            activeEndTimeMs = replayData.end_time_ms;
+            activeDurationMs = replayData.duration_ms;
+            activeAnalysisTeam = null;
+
+            map.setView([replayData.center.lat, replayData.center.lon], 13);
+            timeSlider.max = activeDurationMs;
+            timeSlider.value = 0;
+            teamCountText.textContent = replayData.teams.length;
+            pointCountText.textContent = replayData.points.length;
+            durationText.textContent = formatDuration(activeDurationMs);
+
+            rangeStartSlider.min = 0;
+            rangeStartSlider.max = replayData.duration_ms;
+            rangeStartSlider.value = 0;
+
+            rangeEndSlider.min = 0;
+            rangeEndSlider.max = replayData.duration_ms;
+            rangeEndSlider.value = replayData.duration_ms;
+
+            updateRangePreview();
+
+            initializeTeams();
+            initializeTeamList();
+            renderAt(0);
+            fitMapToPoints(getActiveFilteredPoints());
+
+            databaseLoader.style.display = "none";
+            document.getElementById("app").classList.add("replay-ready");
+            map.invalidateSize();
+
+            if (window.location.hash === "#3d") {
+                open3DView();
+            }
+        }
+
+        async function loadSelectedDatabaseFile(file) {
+            if (!file) {
+                return;
+            }
+
+            clearLandingError();
+            setLoadingStep("Veritabanı Yükleniyor...", 18);
+            await waitForPaint();
+
+            try {
+                setLoadingStep("Veritabanı Yükleniyor...", 34);
+                const dataset = await buildDatasetFromDatabaseFile(file);
+
+                if (!dataset.points.length) {
+                    throw new Error("Empty replay dataset.");
+                }
+
+                setLoadingStep("Replay Hazırlanıyor...", 72);
+                await waitForPaint();
+                setLoadingStep("3D İzleyici Başlatılıyor...", 94);
+                await waitForPaint();
+                initializeReplayDataset(dataset);
+                setLoadingStep("Replay Hazır", 100);
+            } catch (error) {
+                showLandingError(getFriendlyDatabaseError(error));
+            }
+        }
+
+        databaseFileInput.addEventListener("change", async () => {
+            await loadSelectedDatabaseFile(databaseFileInput.files[0]);
+        });
+
+        databaseDropzone.addEventListener("dragenter", (event) => {
+            event.preventDefault();
+            databaseDropzone.classList.add("drag-over");
+        });
+
+        databaseDropzone.addEventListener("dragover", (event) => {
+            event.preventDefault();
+            databaseDropzone.classList.add("drag-over");
+        });
+
+        databaseDropzone.addEventListener("dragleave", (event) => {
+            if (!databaseDropzone.contains(event.relatedTarget)) {
+                databaseDropzone.classList.remove("drag-over");
+            }
+        });
+
+        databaseDropzone.addEventListener("drop", async (event) => {
+            event.preventDefault();
+            databaseDropzone.classList.remove("drag-over");
+            await loadSelectedDatabaseFile(event.dataTransfer.files[0]);
+        });
+
+        renderLandingLinks();
+    </script>
+</body>
+</html>
